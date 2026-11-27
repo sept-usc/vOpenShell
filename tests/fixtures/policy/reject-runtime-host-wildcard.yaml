@@ -1,0 +1,9 @@
+# The gateway accepts a wildcard over the last label, but the supervisor
+# refuses it as a top-level-domain wildcard when it loads the policy, so the
+# sandbox never starts.
+version: 1
+network_policies:
+  api:
+    endpoints:
+      - host: "api.*"
+        port: 443

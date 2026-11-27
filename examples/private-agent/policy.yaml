@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# OpenShell sandbox policy for the private-agent example (upstream policy
+# schema version 1; see docs/how-it-works/policies/schema.mdx at the pinned
+# OpenShell commit). The owner signs this file into the ADMIT event; READBACK
+# records the policy OpenShell actually accepted.
+#
+# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp
+#   writable and the system read-only. Landlock is a hard requirement: the
+#   sandbox does not start without the filesystem rules.
+# - Egress: only HTTPS to api.github.com, only from the Python interpreter,
+#   read-only REST (GET, HEAD, OPTIONS) with L7 enforcement. Everything else,
+#   including host.openshell.internal (the gateway), is denied.
+
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app]
+  read_write: [/sandbox, /tmp, /dev/null]
+
+landlock:
+  compatibility: hard_requirement
+
+process:
+  run_as_user: "1500"
+  run_as_group: "1500"
+
+network_policies:
+  github_api:
+    name: github-api-readonly
+    endpoints:
+      - host: api.github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - path: /usr/local/bin/python3.13

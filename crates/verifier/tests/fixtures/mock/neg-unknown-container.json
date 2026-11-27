@@ -1,0 +1,394 @@
+{
+  "name": "neg-unknown-container",
+  "description": "An extra container the ledger does not account for (its image masked as unknown) is running at evidence time.",
+  "expected_verdict": "FAIL",
+  "expected_failures": [
+    "live.matches_readback"
+  ],
+  "now_unix": 1791244800,
+  "request": {
+    "nonce_b64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+    "tls_peer_spki_sha256": "bf298435864a01518fdd4f109dbec75f2a31dae3685480f343d199c9507bf2a4",
+    "expected_owner_pubkey_b64": "2CNwuy5ITKB+sKiCsf5PnM+tBMfNlgf0VPYalAt9i4U=",
+    "expected_access": "restricted",
+    "stage": "deployed"
+  },
+  "policy": {
+    "allow_mock": true,
+    "expected_policy": null,
+    "expected_policy_hash": null,
+    "expected_deploy": null,
+    "expected_image": null,
+    "expected_callers_b64": null,
+    "caller_pubkey_b64": null,
+    "min_tcb": null
+  },
+  "anchors": {
+    "google_ak_roots_der_b64": [],
+    "google_ak_intermediates_der_b64": [],
+    "amd_chains": [],
+    "mock_signer_pubkeys_b64": [
+      "LESOJIr7bO5XkAavmJHmhs951+rlSF/PUqZnQ9e7oMc="
+    ]
+  },
+  "collateral": {
+    "vcek_der_b64": null,
+    "ak_intermediates_der_b64": []
+  },
+  "manifest": {
+    "version": 1,
+    "platform": "mock",
+    "release_id": "f7a5b10c672d983684391997242cc08f51303b253bb1f8e89052a07a247c5f2f",
+    "image_name": "vos-test-image",
+    "openshell_commit": "8719fc9f37a93dd96435cf6753ae53c8ee8809e6",
+    "golden_pcrs": {
+      "0": "7b1ef633ed5a6bb642e549730941278249ad7a58f3a4dbb7257da0e70098f771",
+      "2": "96a5cf897a8a73dbf9b7adfcdd7f9235c139042488297131f29ae3b31d50b95e",
+      "4": "fe253ff61b207f37e09b294ff4d5a481af6d832463bbe270a4288189c64502e9",
+      "7": "f8a4c5889020fa79086c08072821d25f8c108f81822a4aa131c4c722406ec89f",
+      "11": "aa5cb03461ea61bdaf11095bb04b8c0fe3e37f9a05b70e3d836cfaae0c1645cb",
+      "12": "5b8dc7cd5076e96adcff1a82d2156cb0a8a3e05e6bcbeae897c8918aefcad08c",
+      "13": "e7e0320148f8218100342e0d2e9775fa40c5060fb4877caf858d12c7b7c408b9"
+    },
+    "artifacts": {
+      "gateway-toml": "66bacc291d80bd7cde23a87b88bb799881fc887323661f5c362d3d727f5d5344",
+      "openshell-supervisor-image": "b6bc669829202baca7b50dbaa6c179e4d6422b2d920bbc21e25bf8d78d29e80d"
+    },
+    "tcb_floor": {
+      "bootloader": 3,
+      "tee": 0,
+      "snp": 8,
+      "microcode": 115
+    }
+  },
+  "bundle": {
+    "version": 2,
+    "platform": "mock",
+    "nonce_b64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+    "boot_id": "766f732d746573742d626f6f742d3031",
+    "endpoint_spki_sha256": "bf298435864a01518fdd4f109dbec75f2a31dae3685480f343d199c9507bf2a4",
+    "live": {
+      "containers": [
+        {
+          "id": "b9bad62112e78630b527c61729ddc2b498835ab5ab0804c2f3f35dc10ecc4328",
+          "name": "openshell-supervisor-demo",
+          "running": true,
+          "started_at": "2026-10-05T21:49:59.987654321Z",
+          "restart_count": 0,
+          "image_id": "sha256:b6bc669829202baca7b50dbaa6c179e4d6422b2d920bbc21e25bf8d78d29e80d",
+          "role": "supervisor",
+          "owner": "demo"
+        },
+        {
+          "id": "de21981b3c627ca500b50f15748be7725cb237e024fdb694de879281bae5bde4",
+          "name": "openshell-sandbox-demo",
+          "running": true,
+          "started_at": "2026-10-05T21:50:00.123456789Z",
+          "restart_count": 0,
+          "image_id": "sha256:ab3f61763900497ddbef2c49efb471f598977f9a9c42d4fbd578ac26de9425f5",
+          "role": "workload",
+          "owner": "demo"
+        },
+        {
+          "id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "name": "intruder",
+          "running": true,
+          "started_at": "2026-10-06T00:00:01.000000000Z",
+          "restart_count": 0,
+          "image_id": "unknown",
+          "role": "unknown",
+          "owner": ""
+        }
+      ],
+      "units": {
+        "dockerd": "3538035ad9649afabaad12e73dd0e6ce",
+        "openshell_gateway": "525b3ac52efdfd5acce283eab677f209",
+        "vopenshell_guest": "7b712c04d0120faa911dface48eb8921"
+      }
+    },
+    "ledger": [
+      {
+        "seq": 0,
+        "kind": "GENESIS",
+        "body": {
+          "attestd_version": "0.1.0",
+          "boot_id": "766f732d746573742d626f6f742d3031",
+          "pcr8_start": "0000000000000000000000000000000000000000000000000000000000000000",
+          "platform": "mock",
+          "release_id": "f7a5b10c672d983684391997242cc08f51303b253bb1f8e89052a07a247c5f2f"
+        },
+        "digest": "530c355187d24a25e8ac9d5c3e24d48fbac32a66f8736fde39be77a2c91e97a2"
+      },
+      {
+        "seq": 1,
+        "kind": "OWNER_KEY",
+        "body": {
+          "access": "restricted",
+          "owner_pubkey_b64": "2CNwuy5ITKB+sKiCsf5PnM+tBMfNlgf0VPYalAt9i4U="
+        },
+        "digest": "c3ea5c42675a4cf8f68986199dbfcc6c4919873a0bb8c31d48df70398a438110"
+      },
+      {
+        "seq": 2,
+        "kind": "ENDPOINT_KEY",
+        "body": {
+          "spki_sha256": "bf298435864a01518fdd4f109dbec75f2a31dae3685480f343d199c9507bf2a4"
+        },
+        "digest": "2e7b5e319185ec8aa0383158191ce3797696f08ee61c28a0c9bde7a42c11d381"
+      },
+      {
+        "seq": 3,
+        "kind": "GATEWAY_READY",
+        "body": {
+          "ca_cert_sha256": "e961025647f5509fd65260381177902daf9491a995f67f1978c4153ddd0b86f1",
+          "ca_key_destroyed": true,
+          "gateway_toml_sha256": "66bacc291d80bd7cde23a87b88bb799881fc887323661f5c362d3d727f5d5344",
+          "gateway_version": "openshell-gateway 0.1.3-dev.61+g8719fc9f3",
+          "provision_cert_not_after": 1791288000,
+          "provision_cert_sha256": "e65c41b70d334cc07e27e410bfe629c0de5eff148746543f5d23b83a28012682"
+        },
+        "digest": "d87d6cc3595ad430b710950edeaf7560fe8b4ab67af49ba01b3772b63982e756"
+      },
+      {
+        "seq": 4,
+        "kind": "ADMIT",
+        "body": {
+          "request": {
+            "access": "restricted",
+            "boot_id": "766f732d746573742d626f6f742d3031",
+            "callers": [
+              "2CNwuy5ITKB+sKiCsf5PnM+tBMfNlgf0VPYalAt9i4U=",
+              "Ip5VPE9OoMi4DOpgQ2xEufTeWqet2aJUGlTzPgeV0z4=",
+              "BLDtJCVtUtuyTrL6mY9y5XoKhpTnnsXx19/JJcEMEho="
+            ],
+            "image": {
+              "upload": {
+                "tar_sha256": "e6a21ec79300ce27c8cc5f0525b771fe21b2257661511646dc0a5a511dce5b29",
+                "tar_size": 4096
+              }
+            },
+            "providers": [],
+            "sandbox": {
+              "command": [
+                "python3",
+                "-m",
+                "http.server",
+                "8080"
+              ],
+              "env": {
+                "LOG_LEVEL": "info"
+              },
+              "interactive": true,
+              "name": "demo",
+              "policy_yaml": "version: 1\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/usr, /lib, /etc]\n  read_write: [/sandbox, /tmp]\nlandlock:\n  compatibility: hard_requirement\n",
+              "services": [
+                {
+                  "max_request_bytes": 4194304,
+                  "max_sessions": 0,
+                  "name": "",
+                  "port": 8080,
+                  "websocket": false
+                },
+                {
+                  "max_request_bytes": 1048576,
+                  "max_sessions": 1,
+                  "name": "term",
+                  "port": 7681,
+                  "websocket": true
+                }
+              ]
+            },
+            "version": 5
+          },
+          "request_sha256": "e1e82f79ece139ad8d220b82c7817fcc29214e8d31f4e0c881718fc4404fb9f0",
+          "signature_b64": "IFhtq+D3ucA0nXkhNXSyC+3l/6UrtxsQvLGG4dZjWwyUxyCuO9SEsNu2Z8xfV1MsvB0JuRVPTajKCnwNYc/GAg=="
+        },
+        "digest": "cf8257f213d2bb145fb21cc54d80e1bc2bd69e619f47b6ebb0e276995343f714"
+      },
+      {
+        "seq": 5,
+        "kind": "IMAGE",
+        "body": {
+          "image_id": "sha256:ab3f61763900497ddbef2c49efb471f598977f9a9c42d4fbd578ac26de9425f5",
+          "repo_digests": []
+        },
+        "digest": "3dcbecc705ae3434e2a25830bfcf6b5994548601f76f9f6d4915a02e9c75f529"
+      },
+      {
+        "seq": 6,
+        "kind": "READBACK",
+        "body": {
+          "live": {
+            "containers": [
+              {
+                "id": "b9bad62112e78630b527c61729ddc2b498835ab5ab0804c2f3f35dc10ecc4328",
+                "image_id": "sha256:b6bc669829202baca7b50dbaa6c179e4d6422b2d920bbc21e25bf8d78d29e80d",
+                "name": "openshell-supervisor-demo",
+                "owner": "demo",
+                "restart_count": 0,
+                "role": "supervisor",
+                "running": true,
+                "started_at": "2026-10-05T21:49:59.987654321Z"
+              },
+              {
+                "id": "de21981b3c627ca500b50f15748be7725cb237e024fdb694de879281bae5bde4",
+                "image_id": "sha256:ab3f61763900497ddbef2c49efb471f598977f9a9c42d4fbd578ac26de9425f5",
+                "name": "openshell-sandbox-demo",
+                "owner": "demo",
+                "restart_count": 0,
+                "role": "workload",
+                "running": true,
+                "started_at": "2026-10-05T21:50:00.123456789Z"
+              }
+            ],
+            "units": {
+              "dockerd": "3538035ad9649afabaad12e73dd0e6ce",
+              "openshell_gateway": "525b3ac52efdfd5acce283eab677f209",
+              "vopenshell_guest": "7b712c04d0120faa911dface48eb8921"
+            }
+          },
+          "sandbox": {
+            "admission": {
+              "config_revision": 1,
+              "policy_hash": "sha256:acef70aadc107a18dbeecca258c7fbec8127fe97ad460cce6128f4d89ce0ebfb",
+              "policy_version": 1,
+              "provider_env_revision": 0,
+              "state": "accepted"
+            },
+            "effective_policy": {
+              "filesystem_policy": {
+                "include_workdir": true,
+                "read_only": [
+                  "/usr",
+                  "/lib",
+                  "/etc"
+                ],
+                "read_write": [
+                  "/sandbox",
+                  "/tmp"
+                ]
+              },
+              "landlock": {
+                "compatibility": "hard_requirement"
+              },
+              "version": 1
+            },
+            "effective_policy_sha256": "e3ea6e14357d7847b49dbe11f8d8f75ed75ab63e18ec89f085388acd61a30612",
+            "sandbox": "demo",
+            "services": [
+              {
+                "authorization_mode": "strip",
+                "name": "",
+                "target_port": 8080
+              },
+              {
+                "authorization_mode": "strip",
+                "name": "term",
+                "target_port": 7681
+              }
+            ],
+            "settings": {
+              "settings": {
+                "agent_policy_proposals_enabled": {
+                  "scope": "global",
+                  "value": "false"
+                },
+                "proposal_approval_mode": {
+                  "scope": "global",
+                  "value": "manual"
+                }
+              }
+            },
+            "supervisor_container_id": "b9bad62112e78630b527c61729ddc2b498835ab5ab0804c2f3f35dc10ecc4328",
+            "supervisor_image_id": "sha256:b6bc669829202baca7b50dbaa6c179e4d6422b2d920bbc21e25bf8d78d29e80d",
+            "workload": {
+              "cap_add": [],
+              "cap_drop": [
+                "ALL"
+              ],
+              "cgroupns_mode": "private",
+              "container_id": "de21981b3c627ca500b50f15748be7725cb237e024fdb694de879281bae5bde4",
+              "device_requests": [],
+              "devices": [],
+              "image_id": "sha256:ab3f61763900497ddbef2c49efb471f598977f9a9c42d4fbd578ac26de9425f5",
+              "ipc_mode": "private",
+              "mounts": [
+                {
+                  "destination": "/sandbox",
+                  "kind": "volume",
+                  "read_only": false
+                }
+              ],
+              "network_mode": "none",
+              "no_new_privileges": true,
+              "pid_mode": "",
+              "privileged": false,
+              "readonly_rootfs": false,
+              "security_opt": [
+                "apparmor=unconfined",
+                "no-new-privileges:true"
+              ],
+              "userns_mode": "",
+              "uts_mode": ""
+            },
+            "workload_container_id": "de21981b3c627ca500b50f15748be7725cb237e024fdb694de879281bae5bde4",
+            "workspace_root": "/sandbox"
+          },
+          "settings_global": {
+            "scope": "global",
+            "settings": {
+              "agent_policy_proposals_enabled": "false",
+              "proposal_approval_mode": "manual"
+            }
+          }
+        },
+        "digest": "05b49580622649ebb0439484f18b0c5c0f23aac4d02fbf5a207196406ce3a98c"
+      },
+      {
+        "seq": 7,
+        "kind": "CLOSED",
+        "body": {
+          "admin_rpc_without_cert_refused": true,
+          "destroyed": [
+            "provision-cli-home",
+            "provision-client-key",
+            "provision-client-key-file"
+          ],
+          "sandbox": {
+            "admission": {
+              "config_revision": 1,
+              "policy_hash": "sha256:acef70aadc107a18dbeecca258c7fbec8127fe97ad460cce6128f4d89ce0ebfb",
+              "policy_version": 1,
+              "provider_env_revision": 0,
+              "state": "accepted"
+            },
+            "effective_policy_sha256": "e3ea6e14357d7847b49dbe11f8d8f75ed75ab63e18ec89f085388acd61a30612",
+            "sandbox": "demo",
+            "services_sha256": "ad7558610368c2639b34aff0c1592404d36da291df3e3a2c116b6cf3e75b3578",
+            "settings_sha256": "c0bf0f7f0f28e08ab5c2b01cbe5c8531ae0cf8e5f19b92f769ad707c509f3d89"
+          },
+          "server_cert_as_client_refused": true,
+          "settings_global_sha256": "f8072e979b13ff43c1552a70d73eea15377acabcb032ae72cf64f8e597f2b82b"
+        },
+        "digest": "121c64fd91637520b97180bd7139d4f816de6717e0184fa83cb0fa042f56514b"
+      }
+    ],
+    "rd": "417a96cedb9daa4888b8dfdff77926fd3676700e8bddb970f6c4fe6a90e90bb34e9af20d2b5e9cf0146f19d957338545b62658ff099d7bde169e5c01f9fdbf8d",
+    "mock": {
+      "signer_pubkey_b64": "LESOJIr7bO5XkAavmJHmhs951+rlSF/PUqZnQ9e7oMc=",
+      "report_b64": "dm9wZW5zaGVsbC5tb2NrLnJlcG9ydC52MQBBepbO252qSIi439/3eSb9NnZwDovduXD2xP5qkOkLs06a8g0rXpzwFG8Z2VczhUW2Jlj/CZ173haeXAH5/b+N",
+      "pcrs": {
+        "0": "7b1ef633ed5a6bb642e549730941278249ad7a58f3a4dbb7257da0e70098f771",
+        "2": "96a5cf897a8a73dbf9b7adfcdd7f9235c139042488297131f29ae3b31d50b95e",
+        "4": "fe253ff61b207f37e09b294ff4d5a481af6d832463bbe270a4288189c64502e9",
+        "7": "f8a4c5889020fa79086c08072821d25f8c108f81822a4aa131c4c722406ec89f",
+        "8": "ec4ae706c276cd64a9804d667f72a10d8b129ef6de48bb788fa81c53c918e3ab",
+        "11": "aa5cb03461ea61bdaf11095bb04b8c0fe3e37f9a05b70e3d836cfaae0c1645cb",
+        "12": "5b8dc7cd5076e96adcff1a82d2156cb0a8a3e05e6bcbeae897c8918aefcad08c",
+        "13": "e7e0320148f8218100342e0d2e9775fa40c5060fb4877caf858d12c7b7c408b9"
+      },
+      "qd": "56561128d13edf39bfc3b45dbcb4cbaab59019a1c4a3a763fd5babe16b491cd2",
+      "signature_b64": "EZJyrp0dOLRKIrG5kP4YU7UQRYFy65eGnj5AKu2HHXpsNiHij0PXA98YUowMh0jIrz2pDPEzoHF2QXmSHSZ0DA=="
+    }
+  }
+}

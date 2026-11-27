@@ -1,0 +1,11 @@
+# Brace alternatives: upstream's policy engine expands them, so this rule
+# admits host.openshell.internal and host.docker.internal.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - host: "h*.{openshell,docker}.internal"
+        port: 17670
+        tls: skip
+    binaries:
+      - path: /usr/bin/curl

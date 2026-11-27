@@ -1,0 +1,94 @@
+diff --git a/crates/openshell-supervisor-network/src/proxy.rs b/crates/openshell-supervisor-network/src/proxy.rs
+index ec567bc4..1f0422a2 100644
+--- a/crates/openshell-supervisor-network/src/proxy.rs
++++ b/crates/openshell-supervisor-network/src/proxy.rs
+@@ -1191,6 +1191,12 @@ async fn handle_transparent_tcp_connection(
+         return Ok(());
+     };
+ 
++    // vOpenShell (receiver binding): a transparent TCP relay carries raw
++    // bytes, so a named host gets none (see handle_mediated_connection).
++    if host.parse::<std::net::IpAddr>().is_err() {
++        warn!(host = %host, port = port, "receiver binding: refusing an unauthenticated relay to a named host");
++        return Ok(());
++    }
+     let connector = mapping.connector_for(&endpoint_id).await.map_err(|error| {
+         miette::miette!("transparent TCP pinned destination is invalid: {error}")
+     })?;
+@@ -2956,6 +2962,15 @@ async fn handle_mediated_connection(
+     );
+ 
+     if effective_tls_skip {
++        // vOpenShell (receiver binding): a host name in the policy says
++        // nothing about who answers, because the party that deploys the
++        // sandbox may control name resolution and routing. Only TLS that
++        // validates against the web roots binds the name to its owner, so a
++        // named host gets no plaintext or uninspected relay.
++        if host_lc.parse::<std::net::IpAddr>().is_err() {
++            warn!(host = %host_lc, port = port, "receiver binding: refusing an unauthenticated relay to a named host");
++            return Ok(());
++        }
+         // Policy validation rejects fail-closed middleware overlapping
+         // `tls: skip` endpoints; this runtime gate is defense in depth.
+         match middleware_uninspectable_gate(&opa_engine, &ctx)? {
+@@ -3115,6 +3130,15 @@ async fn handle_mediated_connection(
+         }
+     } else if tunnel_protocol == TunnelProtocol::Http1 {
+         // Plaintext HTTP detected.
++        // vOpenShell (receiver binding): a host name in the policy says
++        // nothing about who answers, because the party that deploys the
++        // sandbox may control name resolution and routing. Only TLS that
++        // validates against the web roots binds the name to its owner, so a
++        // named host gets no plaintext or uninspected relay.
++        if host_lc.parse::<std::net::IpAddr>().is_err() {
++            warn!(host = %host_lc, port = port, "receiver binding: refusing an unauthenticated relay to a named host");
++            return Ok(());
++        }
+         ctx.request_default_port = Some(80);
+         let is_l7_relay = l7_route.is_some_and(|route| !route.configs.is_empty());
+         let Some(relay_context) = relay::prepare_http_relay(l7_route, &opa_engine, &decision, &ctx)
+@@ -3198,6 +3222,15 @@ async fn handle_mediated_connection(
+         if middleware_gate == crate::l7::middleware::UninspectableTrafficGate::BypassWithFinding {
+             crate::l7::middleware::emit_middleware_uninspectable(&ctx, "non-http tcp", false);
+         }
++        // vOpenShell (receiver binding): a host name in the policy says
++        // nothing about who answers, because the party that deploys the
++        // sandbox may control name resolution and routing. Only TLS that
++        // validates against the web roots binds the name to its owner, so a
++        // named host gets no plaintext or uninspected relay.
++        if host_lc.parse::<std::net::IpAddr>().is_err() {
++            warn!(host = %host_lc, port = port, "receiver binding: refusing an unauthenticated relay to a named host");
++            return Ok(());
++        }
+         // Neither TLS nor HTTP — raw binary relay.
+         debug!(
+             host = %host_lc,
+@@ -6384,6 +6417,28 @@ async fn handle_forward_proxy(
+         .await?;
+         return Ok(());
+     }
++    // vOpenShell (receiver binding): plain HTTP to a named host would reach
++    // whatever the name resolves to; a named host is reached only through
++    // TLS that validates the server (see handle_mediated_connection).
++    if host_lc.parse::<std::net::IpAddr>().is_err() {
++        warn!(host = %host_lc, port = port, "receiver binding: refusing plaintext HTTP to a named host");
++        if let Some(session) = middleware_session.take() {
++            session
++                .end(openshell_core::proto::MiddlewareSessionEndReason::PolicyReload)
++                .await;
++        }
++        respond(
++            client,
++            &build_json_error_response(
++                403,
++                "Forbidden",
++                "receiver_binding",
++                &format!("plaintext HTTP to {host_lc}:{port} is refused: a named host is reached only over TLS"),
++            ),
++        )
++        .await?;
++        return Ok(());
++    }
+     // Plain-HTTP requests dial the destination directly: only TLS (CONNECT)
+     // tunnels chain through the corporate proxy, since plain-HTTP forwarding
+     // would need absolute-form requests rather than a CONNECT tunnel. Dial

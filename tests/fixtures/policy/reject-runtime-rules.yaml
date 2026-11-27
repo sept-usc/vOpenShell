@@ -1,0 +1,13 @@
+# A REST rule that selects only GraphQL fields: the gateway counts `fields`
+# as an allow clause, the supervisor does not and refuses the rule as one
+# that denies all traffic.
+version: 1
+network_policies:
+  api:
+    endpoints:
+      - host: api.example.com
+        port: 443
+        protocol: rest
+        rules:
+          - allow:
+              fields: [viewer]

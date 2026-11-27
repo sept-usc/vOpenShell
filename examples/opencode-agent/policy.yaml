@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# OpenShell sandbox policy for the opencode-agent example (upstream policy
+# schema version 1; see docs/how-it-works/policies/schema.mdx at the pinned
+# OpenShell commit). The owner signs this file into the ADMIT event;
+# READBACK records the policy OpenShell actually accepted.
+#
+# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp
+#   writable and the system read-only; /opt/opencode (opencode's pins and
+#   its configuration) and /app (the HTTP service and the task fixtures) are
+#   read-only, and opencode and ripgrep are under /usr. Landlock is a hard
+#   requirement: the sandbox does not start without the filesystem rules.
+# - Egress: this policy has no network rule of its own. The `openrouter`
+#   provider the deploy file attaches adds its profile's rule unchanged
+#   (_provider_openrouter: openrouter.ai:443, REST, read-write, L7
+#   enforce) for /usr/local/bin/opencode, which in this image is the
+#   opencode executable itself. The supervisor matches the executable the
+#   kernel reports for a process, or one of its ancestors, so opencode and
+#   the processes it starts reach openrouter.ai; the HTTP service (Node.js,
+#   not started by opencode) reaches nothing. Everything else, including
+#   models.opencode.ai (opencode's model catalog), registry.npmjs.org
+#   (plugins, updates), github.com (ripgrep downloads), opencode.ai
+#   (sharing) and host.openshell.internal (the gateway), is denied. The
+#   supervisor substitutes the API key for its placeholder on requests to
+#   openrouter.ai:443 only.
+
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app, /opt/opencode]
+  read_write: [/sandbox, /tmp, /dev/null]
+
+landlock:
+  compatibility: hard_requirement
+
+process:
+  run_as_user: "1500"
+  run_as_group: "1500"

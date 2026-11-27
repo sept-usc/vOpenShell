@@ -1,0 +1,51 @@
+# Upstream accepts `tls: skip` on endpoints that also ask for request
+# checks (its supervisor only warns, and only on port 443), but relays every
+# CONNECT tunnel to a `tls: skip` endpoint as raw bytes, so their protocol,
+# access, rules, deny_rules and enforcement do not apply to HTTPS traffic.
+# The deploy checks refuse each of these endpoints.
+version: 1
+network_policies:
+  skipped:
+    endpoints:
+      - host: api.example.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+        tls: skip
+      - host: rules.example.com
+        port: 8443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: GET
+              path: "/v1/**"
+        deny_rules:
+          - method: GET
+            path: "/v1/admin/**"
+        tls: skip
+      - host: ws.example.com
+        port: 443
+        protocol: websocket
+        rules:
+          - allow:
+              method: GET
+              path: /ws
+        tls: skip
+      - host: graphql.example.com
+        port: 443
+        path: /graphql
+        protocol: graphql
+        enforcement: enforce
+        rules:
+          - allow:
+              operation_type: query
+              fields: [viewer]
+        tls: skip
+      - host: audit.example.com
+        port: 443
+        enforcement: audit
+        tls: skip
+    binaries:
+      - path: /usr/bin/curl

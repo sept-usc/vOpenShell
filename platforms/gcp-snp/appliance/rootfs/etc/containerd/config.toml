@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# containerd 2.x for dockerd's containerd image store. Its root lives inside
+# the 4 GiB tmpfs mounted at /var/lib/docker (var-lib-docker.mount), so one
+# bound covers image content, snapshots and container state. Only dockerd
+# talks to containerd: the CRI plugin is disabled, and so are the plugins
+# that need writable /opt or an unused snapshotter.
+version = 3
+root = "/var/lib/docker/containerd"
+state = "/run/containerd"
+disabled_plugins = [
+  "io.containerd.grpc.v1.cri",
+  "io.containerd.internal.v1.opt",
+  "io.containerd.snapshotter.v1.blockfile",
+  "io.containerd.snapshotter.v1.devmapper",
+  "io.containerd.snapshotter.v1.zfs",
+]
+
+[grpc]
+  address = "/run/containerd/containerd.sock"
+  uid = 0
+  gid = 0

@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The ledger owner. It starts after systemd-pcrphase measured `ready` into
+# PCR 11 (and checks that itself), refuses to start unless PCR 8 is zero,
+# reads the pinned supervisor image ID from the measured image list
+# /usr/share/vopenshell/images/images.tsv (the `openshell/supervisor:vos1`
+# line, the ID vopenshell-images.service checks against Docker; a missing or
+# malformed list stops it before GENESIS), records GENESIS and OWNER_KEY
+# (the owner key and the access mode, `private`, `allowlist` or `public`,
+# from the instance metadata `vopenshell-owner-key` and `vopenshell-access`;
+# a missing or invalid value stops it), then serves
+# /run/vopenshell/attestd.sock. Every append runs the ledger rules
+# (crates/protocol `LedgerTracker`: one ADMIT per boot, nothing but FAULT
+# after CLOSED); ADMIT is refused once the guest clock passes the
+# provisioning certificate's notAfter.
+#
+# ExecStartPost holds the unit in `activating` until the socket exists, so the
+# guest units ordered after it never race the socket; it gives up as soon as
+# attestd itself has exited (fail closed: FAULT and power off).
+#
+# attestd gives the endpoint token file and the socket's group to the
+# unprivileged vopenshell-endpoint user and accepts that token only from its
+# uid (the controller token only from root). It reads the `live` record
+# itself (docker ps/inspect, systemctl show) for every evidence request, so
+# the docker CLI's configuration lives on tmpfs. `live` classifies each
+# container as the sandbox's workload or supervisor, from the ledger and
+# the supervisor pin, and shows anything else with the image ID `unknown`
+# (the verifier fails it).
+#
+# It requires the host firewall (nftables.service): if the ruleset did not
+# load, attestd never starts, and neither does anything that requires it.
+# It also requires vopenshell-storage-check.service: no swap and no block
+# device mounted but the verity root, or attestd never starts.
+[Unit]
+Description=vopenshell attestation daemon (PCR 8 ledger, evidence)
+Wants=network-online.target
+Requires=nftables.service vopenshell-storage-check.service
+After=nftables.service vopenshell-storage-check.service network-online.target systemd-pcrphase.service systemd-tmpfiles-setup.service
+Before=vopenshell-guest-endpoint.service vopenshell-guest-controller.service
+OnFailure=vopenshell-fault@%n.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/vopenshell-attestd --platform gce
+ExecStartPost=/bin/sh -c 'i=0; while [ ! -S /run/vopenshell/attestd.sock ]; do kill -0 "$$MAINPID" 2>/dev/null || exit 1; i=$$((i+1)); [ "$$i" -le 600 ] || exit 1; sleep 0.5; done'
+TimeoutStartSec=330
+Restart=no
+UMask=0077
+Environment=VOPENSHELL_LOG=info
+# The sandbox's processes, not this unit, are the OOM killer's victims
+# under memory pressure: losing this unit is a FAULT that powers off the
+# VM, while a process killed in the sandbox costs at most the workload.
+OOMScoreAdjust=-900
+Environment=HOME=/run/vopenshell/attestd-home
+Environment=DOCKER_CONFIG=/run/vopenshell/attestd-home/.docker
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/vopenshell
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

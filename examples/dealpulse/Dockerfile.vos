@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# One layer over the image DealPulse's own Dockerfile builds (BASE, built
+# by scripts/build-dealpulse.sh from one commit). OpenShell requires the
+# image's working directory to be writable by the sandbox user, and
+# DealPulse's WORKDIR, /app, belongs to root. This layer adds /sandbox,
+# owned by app, and makes it the working directory; /app and everything
+# else stay as DealPulse built them. The command imports the API from /app
+# (uvicorn --app-dir /app, deploy.toml).
+ARG BASE
+FROM ${BASE}
+USER root
+RUN install -d -o app -g app -m 0750 /sandbox
+WORKDIR /sandbox
+USER app

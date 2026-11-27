@@ -1,0 +1,10 @@
+{
+  "name": "vopenshell-opencode-agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pins opencode for the vopenshell opencode-agent example image: the Linux x86-64 baseline build of opencode-ai, which package-lock.json pins by version and integrity.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "opencode-linux-x64-baseline": "1.18.35"
+  }
+}

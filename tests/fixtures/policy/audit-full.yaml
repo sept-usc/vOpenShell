@@ -1,0 +1,19 @@
+# Audit enforcement, the `full` access preset, endpoint flags and two
+# binaries.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only: [/usr, /lib]
+  read_write: [/tmp]
+network_policies:
+  gitlab:
+    endpoints:
+      - host: gitlab.example.com
+        port: 443
+        protocol: rest
+        enforcement: audit
+        access: full
+        allow_encoded_slash: true
+    binaries:
+      - path: /usr/bin/git
+      - path: /usr/local/bin/glab

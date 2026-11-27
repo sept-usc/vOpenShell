@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vopenshell-policy-check"
+description = "Pure checks of the OpenShell policies in deploy requests: upstream's policy conversion and acceptance modeled, the effective-policy comparison and the policy rules for sandboxes inside the CVM"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Pure Rust only, no I/O: the verifier, the client and the guest (before
+# ADMIT) all run it.
+[dependencies]
+ipnet.workspace = true
+vopenshell-protocol.workspace = true
+# Upstream's authored policy parser, vendored unmodified (pure Rust).
+openshell-policy-schema.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

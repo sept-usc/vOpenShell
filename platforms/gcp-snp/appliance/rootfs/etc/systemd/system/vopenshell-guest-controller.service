@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The deployment controller: runs once per boot, from boot until the boot's
+# one deployment is CLOSED (or a FAULT). It generates the gateway PKI under
+# /run/vopenshell/pki (the provisioning certificate expires 24 h after
+# issue), writes /run/vopenshell/gateway.toml, starts
+# openshell-gateway.service, waits for ENDPOINT_KEY, records GATEWAY_READY
+# and shreds the on-disk copies of the provisioning identity. Then it serves
+# deploy sessions on its socket until one owner-signed request is admitted:
+# ADMIT, IMAGE, the providers and the sandbox, READBACK, and the close
+# step, which destroys the identity, then CLOSED; the controller removes
+# its socket and exits 0. A request refused before ADMIT records nothing
+# and the controller keeps listening, so a boot may see refused attempts
+# before its deployment; any other failure exits non-zero, which records
+# FAULT and powers off.
+#
+# Until the close step the provisioning identity is in this process's
+# memory, and from ADMIT also in the CLI home it re-materializes in the
+# root-only /run/vopenshell/cli: the process is not dumpable
+# (PR_SET_DUMPABLE 0) and locks its memory best-effort, and LimitCORE=0
+# below (with kernel.core_pattern and fs.suid_dumpable in sysctl.d) keeps
+# it out of core dumps.
+#
+# Type=exec with RemainAfterExit=yes (rather than Type=oneshot): a oneshot
+# start job would stay pending until CLOSED, which blocks multi-user.target
+# and deadlocks the controller's own `systemctl start openshell-gateway`.
+# RemainAfterExit keeps the unit active after a clean exit, so it never runs
+# twice in one boot (a second run would find gateway.toml and refuse).
+[Unit]
+Description=vopenshell deployment controller (runs until CLOSED)
+Requires=nftables.service vopenshell-attestd.service docker.service vopenshell-images.service
+After=nftables.service vopenshell-attestd.service docker.service vopenshell-images.service
+OnFailure=vopenshell-fault@%n.service
+
+[Service]
+Type=exec
+RemainAfterExit=yes
+ExecStart=/usr/bin/vopenshell-guest controller
+Restart=no
+UMask=0077
+LimitCORE=0
+# The sandbox's processes, not this unit, are the OOM killer's victims
+# under memory pressure: losing this unit is a FAULT that powers off the
+# VM, while a process killed in the sandbox costs at most the workload.
+OOMScoreAdjust=-900
+# The openshell and docker CLIs keep their state under HOME and XDG dirs;
+# point them at tmpfs (the root file system is read-only).
+Environment=VOPENSHELL_LOG=info
+Environment=HOME=/run/vopenshell/home
+Environment=XDG_CONFIG_HOME=/run/vopenshell/home/.config
+Environment=XDG_STATE_HOME=/run/vopenshell/home/.local/state
+Environment=XDG_CACHE_HOME=/run/vopenshell/home/.cache
+Environment=DOCKER_CONFIG=/run/vopenshell/home/.docker
+PrivateTmp=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

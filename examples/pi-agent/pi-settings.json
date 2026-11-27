@@ -1,0 +1,10 @@
+{
+  "enableInstallTelemetry": false,
+  "defaultProjectTrust": "never",
+  "cacheWarming": "off",
+  "retry": {
+    "enabled": true,
+    "maxRetries": 2,
+    "baseDelayMs": 2000
+  }
+}

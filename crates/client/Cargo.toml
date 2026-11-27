@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vopenshell-client"
+description = "vopenshell relying-party library: evidence, appraisal, SPKI-pinned TLS, signed deploy and calls"
+version.workspace = true
+edition.workspace = true
+# Depends on vopenshell-verifier (tpm2-protocol 1.2 requires Rust 1.95).
+rust-version = "1.95"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vopenshell-protocol.workspace = true
+vopenshell-verifier.workspace = true
+# The policy rules the controller applies before ADMIT, run before signing.
+vopenshell-policy-check.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+webpki-roots.workspace = true
+tokio.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+http.workspace = true
+bytes.workspace = true
+reqwest.workspace = true
+time.workspace = true
+# TCP keepalive on the connection to the endpoint.
+socket2.workspace = true
+# WebSocket sessions on the attested connection.
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+x509-cert.workspace = true
+der.workspace = true
+ed25519-dalek = { workspace = true, features = ["pkcs8", "pem"] }
+rand.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+# The verifier's synthetic fixtures (test PKI, mock signer) for the report
+# tests; adds no verification path.
+vopenshell-verifier = { workspace = true, features = ["mock-signer"] }
+
+[lints]
+workspace = true

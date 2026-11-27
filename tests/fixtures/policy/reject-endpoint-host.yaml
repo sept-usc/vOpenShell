@@ -1,0 +1,7 @@
+# A wildcard over a top-level domain is refused.
+version: 1
+network_policies:
+  any-com:
+    endpoints:
+      - host: "*.com"
+        port: 443

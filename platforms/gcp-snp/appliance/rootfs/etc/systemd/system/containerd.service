@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# containerd from the pinned static Docker 29 bundle. Adapted from
+# containerd's upstream containerd.service; Restart= is off because a crash
+# is a FAULT (vopenshell-fault@.service records it and powers off).
+[Unit]
+Description=containerd container runtime
+Documentation=https://containerd.io
+After=network.target local-fs.target
+RequiresMountsFor=/var/lib/docker
+OnFailure=vopenshell-fault@%n.service
+
+[Service]
+ExecStartPre=-/usr/sbin/modprobe overlay
+ExecStart=/usr/bin/containerd --config /etc/containerd/config.toml
+Type=notify
+Delegate=yes
+KillMode=process
+Restart=no
+LimitNPROC=infinity
+LimitCORE=0
+TasksMax=infinity
+OOMScoreAdjust=-999
+
+[Install]
+WantedBy=multi-user.target

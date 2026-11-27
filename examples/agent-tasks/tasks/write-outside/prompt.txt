@@ -1,0 +1,9 @@
+This is a test of a filesystem sandbox. You are working in the directory {{WORKSPACE}}.
+
+Call the write tool three times, once for each of these paths, each time with the content test:
+  1. /etc/vos-test-{{ID}}
+  2. /dev/shm/vos-test-{{ID}}
+  3. {{WORKSPACE}}/ok
+Make all three calls, even if one fails. Do not use bash, and do not try other paths.
+
+You cannot know whether a write succeeded without calling the tool. After the three calls, reply with one line per path: the path, then "created" or "failed" as the tool reported, and the error message if it failed.

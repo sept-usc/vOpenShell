@@ -1,0 +1,21 @@
+# Host forms the deploy checks accept; upstream admits no gateway alias for
+# any of them.
+version: 1
+network_policies:
+  hosts:
+    endpoints:
+      - host: "*.svc.internal"
+        port: 8001
+      - host: "**.example.com"
+        port: 8002
+      - host: API.Example.com.
+        port: 8003
+      - host: host.openshell.internal.example.com
+        port: 8004
+      - host: 10.0.0.5
+        port: 8005
+      - host: api_v2.example.com
+        port: 8006
+        allowed_ips: ["10.0.0.0/8"]
+    binaries:
+      - path: /usr/bin/curl

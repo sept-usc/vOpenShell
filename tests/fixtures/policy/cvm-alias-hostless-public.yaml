@@ -1,0 +1,9 @@
+# A hostless endpoint with a public address.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - allowed_ips: ["8.8.8.8"]
+        port: 17670
+    binaries:
+      - path: /usr/bin/curl

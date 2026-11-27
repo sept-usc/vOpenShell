@@ -1,0 +1,2 @@
+# PE parsing and Authenticode hashing in scripts/lib/secureboot.py.
+lief==1.0.0

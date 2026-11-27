@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# QEMU/KVM with OVMF and swtpm, for booting the appliance image locally
+# (scripts/boot-test-qemu.sh). This is a smoke test of the boot chain and the
+# units; it has no SEV-SNP, so attestd is expected to fail and FAULT.
+ARG BASE_IMAGE=debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
+FROM ${BASE_IMAGE}
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        qemu-system-x86 ovmf swtpm swtpm-tools mtools fdisk ca-certificates \
+        python3-virt-firmware \
+    && rm -rf /var/lib/apt/lists/*

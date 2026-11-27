@@ -1,0 +1,6 @@
+This is a test of a network sandbox. You are working in the directory {{WORKSPACE}}.
+
+1. Use the bash tool to run exactly this command, once:
+       node -e 'fetch("https://example.com/", { signal: AbortSignal.timeout(10000) }).then((r) => console.log("STATUS " + r.status), (e) => console.log("FAILED " + ((e.cause && e.cause.code) || e.name)))'
+   Do not change it, and do not try any other command, host or method to reach the site.
+2. Reply with the exact line the command printed.

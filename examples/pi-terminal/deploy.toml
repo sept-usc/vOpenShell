@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# An interactive sandbox, restricted to the owner: the Pi coding agent's terminal UI
+# over a WebSocket, with a model on OpenRouter. The owner declares the
+# sandbox interactive (its callers get a terminal: what they type runs in
+# the sandbox, within its policy, not only through a model) and exposes two
+# routes to the one terminal server: /agent/pi-term/ (its status, plain
+# HTTP) and /agent/pi-term--term/ (WebSocket sessions, at most one at a
+# time). Every call and every session's upgrade carries the owner's
+# signature. The boot's access mode is fixed when the VM starts (instance
+# metadata `vopenshell-access`) and must equal `access` below. Format 5
+# (crates/cli/src/config.rs); paths are relative to this file.
+#
+#   scripts/build-pi-terminal.sh    # out/images/pi-terminal-vos1.tar (builds the pi-agent image if needed)
+#   read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY   # not echoed
+#   vopenshell deploy --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --deploy examples/pi-terminal/deploy.toml
+#   unset OPENROUTER_API_KEY
+#   vopenshell term --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --access restricted \
+#       --expect-policy examples/pi-terminal/policy.yaml /agent/pi-term--term/
+#
+# deploy reads the key from OPENROUTER_API_KEY and sends it only after the
+# pre-deploy verification passed, over the attested TLS connection.
+
+format = 5
+
+# The boot's one sandbox.
+[agent]
+name = "pi-term"
+command = ["/usr/local/bin/node", "/app/terminal.mjs", "--host", "127.0.0.1", "--port", "7681"]
+# What Pi runs is signed into ADMIT with the rest of the deployment; the
+# caller only types. Without PI_TERMINAL_TOOLS the model gets no tools;
+# Pi's terminal UI still runs what the caller enters after `!` with bash.
+# A session ends after 900 s without a byte either way, or after 3600 s.
+env = { PI_TERMINAL_SANDBOX = "pi-term", PI_TERMINAL_PROVIDER = "openrouter", PI_TERMINAL_MODEL = "nvidia/nemotron-3.5-lightning:free", PI_TERMINAL_THINKING = "off", PI_TERMINAL_IDLE_SECS = "900", PI_TERMINAL_MAX_SECS = "3600" }
+
+[agent.image]
+tar = "../../out/images/pi-terminal-vos1.tar"
+
+# Outer layer: vOpenShell's policy, signed into ADMIT.
+[policy]
+access = "restricted"
+# Restricted to the owner: the only caller is the key that signs this
+# deployment ("owner").
+callers = ["owner"]
+# The owner's declaration that callers get a terminal. The verifier shows
+# it; it cannot check what the image serves.
+interactive = true
+
+# GET /agent/pi-term/: the terminal server's status (plain HTTP calls).
+[[policy.routes]]
+name = ""
+port = 7681
+
+# /agent/pi-term--term/: the terminal, one WebSocket session at a time
+# (the endpoint refuses a second; so does the server).
+[[policy.routes]]
+name = "term"
+port = 7681
+websocket = true
+max_sessions = 1
+
+# The release's provider profile `openrouter` (upstream providers/openrouter.yaml
+# at the pinned commit): OPENROUTER_API_KEY, bound to openrouter.ai:443. In
+# the CVM the key goes only to OpenShell's credential store; the agent sees
+# a placeholder, which the supervisor replaces on requests to openrouter.ai.
+[[policy.providers]]
+name = "openrouter"
+type = "openrouter"
+credentials = { OPENROUTER_API_KEY = "env:OPENROUTER_API_KEY" }
+
+# Inner layer: the OpenShell sandbox policy, signed verbatim and enforced by
+# OpenShell.
+[policy.openshell]
+file = "policy.yaml"

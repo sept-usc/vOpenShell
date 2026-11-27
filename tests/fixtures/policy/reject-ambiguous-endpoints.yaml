@@ -1,0 +1,14 @@
+# Two endpoints that can authorize the same connection disagree on TLS
+# inspection: the gateway refuses the policy at sandbox create (endpoint
+# ambiguity), after the conversion succeeds.
+version: 1
+network_policies:
+  inspected:
+    endpoints:
+      - host: api.example.com
+        port: 443
+  raw:
+    endpoints:
+      - host: "*.example.com"
+        port: 443
+        tls: skip

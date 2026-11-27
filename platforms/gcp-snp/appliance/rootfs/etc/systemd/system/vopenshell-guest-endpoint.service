@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The only network-facing service: TLS on :443 with a per-boot key whose SPKI
+# hash is recorded as ENDPOINT_KEY. Its InvocationID is part of the `live`
+# record (LiveUnits.vopenshell_guest), so it must never restart silently:
+# Restart= is off and a failure is a FAULT.
+#
+# It runs as the unprivileged user vopenshell-endpoint (sysusers.d) with
+# CAP_NET_BIND_SERVICE only. It holds the TLS key (the design's
+# network-facing exception) and its own attestd token
+# (/run/vopenshell/endpoint.token, given to this user by attestd); attestd
+# accepts that token only from this uid. It has no Docker or systemd access:
+# attestd reads the `live` record itself. Everything the controller, the
+# gateway, Docker and containerd keep is root-only, and InaccessiblePaths=
+# masks it as a second line of defence. A mask applies only to a path that
+# exists when this unit starts, so every masked path must exist by then and
+# has no `-` prefix (a missing one fails the unit: FAULT):
+# - the root-only directories under /run/vopenshell, /run/containerd and
+#   /var/lib/openshell: created by tmpfiles.d (systemd-tmpfiles-setup);
+# - controller.token: written by attestd before its socket exists, and
+#   this unit starts after attestd's ExecStartPost saw the socket;
+# - /var/lib/docker (the tmpfs mount) and /run/docker.sock: this unit is
+#   ordered after var-lib-docker.mount and docker.service (Type=notify, so
+#   the socket exists once docker.service has started).
+# The exceptions are gateway.toml and the gateway ready file
+# (gateway.ready): the controller creates them while this unit starts and
+# refuses to run if gateway.toml already exists, and their directory
+# (/run/vopenshell) holds the sockets and the token this unit needs, so
+# they keep the `-` prefix and the masks may not apply. Neither holds a
+# secret: gateway.toml's SHA-256 is pinned in the release manifest and
+# recorded in GATEWAY_READY, and the ready file holds that hash. Both are
+# root-only (0600) and written once. The controller never removes a masked
+# directory (that would detach the mask in this unit's mount namespace):
+# it shreds only what is inside /run/vopenshell/cli, after GATEWAY_READY
+# and again in the close step.
+#
+# Network: besides serving :443, the endpoint connects only to the gateway
+# on 127.0.0.1:17670; it has no code that connects anywhere else. The unit
+# keeps AF_INET and AF_INET6 (it serves :443) and sets no PrivateNetwork=
+# or IPAddress*= (they would filter the inbound traffic of :443 too), so
+# nothing below the code forbids an outbound connection.
+#
+# It requires the host firewall (nftables.service), like attestd.
+[Unit]
+Description=vopenshell attested HTTPS endpoint (:443)
+Requires=nftables.service vopenshell-attestd.service
+After=nftables.service vopenshell-attestd.service network-online.target systemd-tmpfiles-setup.service
+After=var-lib-docker.mount docker.service
+Wants=network-online.target
+OnFailure=vopenshell-fault@%n.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/vopenshell-guest endpoint
+User=vopenshell-endpoint
+Group=vopenshell-endpoint
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+Restart=no
+UMask=0077
+Environment=VOPENSHELL_LOG=info
+# The sandbox's processes, not this unit, are the OOM killer's victims
+# under memory pressure: losing this unit is a FAULT that powers off the
+# VM, while a process killed in the sandbox costs at most the workload.
+OOMScoreAdjust=-900
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectProc=invisible
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+InaccessiblePaths=/run/vopenshell/pki /run/vopenshell/cli /run/vopenshell/controller
+InaccessiblePaths=/run/vopenshell/upload /run/vopenshell/home /run/vopenshell/attestd-home
+InaccessiblePaths=/run/vopenshell/controller.token
+InaccessiblePaths=-/run/vopenshell/gateway.toml -/run/vopenshell/gateway.ready
+InaccessiblePaths=/run/docker.sock /run/containerd /var/lib/docker /var/lib/openshell
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

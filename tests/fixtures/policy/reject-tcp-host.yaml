@@ -1,0 +1,8 @@
+# An explicit TCP endpoint needs a DNS host name, not an IP literal.
+version: 1
+network_policies:
+  redis:
+    endpoints:
+      - host: 10.0.0.5
+        port: 6379
+        protocol: tcp

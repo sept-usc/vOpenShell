@@ -1,0 +1,37 @@
+# Network middlewares: an entry with a display name, an order, fail_open and
+# string, list, boolean, null and nested config values; an entry without a
+# name (it defaults to the key) that attaches the built-in openshell/regex.
+version: 1
+network_middlewares:
+  guard-requests:
+    name: Guard requests
+    middleware: content-guard
+    order: 10
+    on_error: fail_open
+    endpoints:
+      include: [api.example.com]
+      exclude: [static.example.com]
+    config:
+      mode: redact
+      terms: [prototype-secret, internal-only]
+      replacement: "[FILTERED]"
+      strict: true
+      note: null
+      nested:
+        level: high
+  redactor:
+    middleware: openshell/regex
+    order: 20
+    endpoints:
+      include: ["*.example.com"]
+    config:
+      mode: redact
+network_policies:
+  api:
+    endpoints:
+      - host: api.example.com
+        port: 443
+        protocol: rest
+        access: read-only
+    binaries:
+      - path: /usr/bin/curl

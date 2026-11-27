@@ -1,0 +1,9 @@
+# A character class, read by both of upstream's host matchers.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - host: "*.[o]penshell.internal"
+        port: 17670
+    binaries:
+      - path: /usr/bin/curl

@@ -1,0 +1,9 @@
+# A first-label wildcard over an alias's domain, in any case.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - host: "*.OpenShell.Internal"
+        port: 17670
+    binaries:
+      - path: /usr/bin/curl

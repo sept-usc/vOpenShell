@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# OpenShell sandbox policy for the pi-agent example (upstream policy schema
+# version 1; see docs/how-it-works/policies/schema.mdx at the pinned OpenShell
+# commit). The owner signs this file into the ADMIT event; READBACK records
+# the policy OpenShell actually accepted.
+#
+# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp
+#   writable and the system read-only; /opt/pi (Pi and its dependencies) and
+#   /app (the HTTP service) are read-only. Landlock is a hard requirement:
+#   the sandbox does not start without the filesystem rules.
+# - Egress: only HTTPS to openrouter.ai, only from Node.js
+#   (/usr/local/bin/node is a regular file in the image, which is what the
+#   supervisor matches: the kernel-resolved /proc/<pid>/exe), REST with L7
+#   enforcement. Everything else, including pi.dev (version checks, model
+#   catalogs, install reports), github.com (fd and ripgrep downloads),
+#   registry.npmjs.org and host.openshell.internal (the gateway), is denied.
+# - The `openrouter` provider the deploy file attaches adds its profile's
+#   rule (_provider_openrouter: openrouter.ai:443, rest, read-write,
+#   enforce) for /usr/local/bin/opencode only, so it is this rule that lets
+#   Node.js reach openrouter.ai. Its endpoint metadata (protocol,
+#   enforcement, tls) equals the profile's, as OpenShell requires for two
+#   rules on the same host and port. The supervisor substitutes the API key
+#   for its placeholder on requests to openrouter.ai:443 whichever rule
+#   allowed them, and on no other destination.
+
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app, /opt/pi]
+  read_write: [/sandbox, /tmp, /dev/null]
+
+landlock:
+  compatibility: hard_requirement
+
+process:
+  run_as_user: "1500"
+  run_as_group: "1500"
+
+network_policies:
+  openrouter:
+    name: openrouter-inference
+    endpoints:
+      - host: openrouter.ai
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /usr/local/bin/node

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+/target/
+/out/
+# Local attestation download; raw evidence can contain live instance identifiers.
+/evidence.json
+*.swp
+# Never commit keys or local state; they live under ~/.local/state/vopenshell/.
+*.key
+*.pem
+!crates/verifier/anchors/*.pem
+# Real Intel issuer chains captured as verifier test data (public certificates).
+!crates/verifier/tests/data/**/*.pem
+
+# Personal notes, not part of the project.
+/readme_note.md
+
+# Caller public keys copied in by the Allowlist Team tutorial.
+/examples/allowlist-team/*.pub
+__pycache__/
+.venv/

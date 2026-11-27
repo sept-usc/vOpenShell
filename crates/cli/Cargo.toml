@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vopenshell-cli"
+description = "The vopenshell command: keygen, verify, deploy, call, inspect-evidence"
+version.workspace = true
+edition.workspace = true
+# Depends on vopenshell-verifier (tpm2-protocol 1.2 requires Rust 1.95).
+rust-version = "1.95"
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vopenshell"
+path = "src/main.rs"
+
+[dependencies]
+vopenshell-protocol.workspace = true
+vopenshell-policy-check.workspace = true
+vopenshell-verifier.workspace = true
+vopenshell-client.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+toml.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+hex.workspace = true
+base64.workspace = true
+# `vopenshell session` and `term`: WebSocket messages, and the local
+# terminal's raw mode and window size.
+futures-util.workspace = true
+rustix.workspace = true
+# `vopenshell proxy`: the local HTTP server.
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+http.workspace = true
+
+[lints]
+workspace = true

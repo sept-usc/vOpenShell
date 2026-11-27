@@ -1,0 +1,9 @@
+# Case and one trailing dot do not change the destination.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - host: HOST.OpenShell.Internal.
+        port: 17670
+    binaries:
+      - path: /usr/bin/curl

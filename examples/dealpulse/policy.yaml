@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# OpenShell sandbox policy for the DealPulse API (upstream policy schema
+# version 1). The owner signs it into ADMIT; callers require the same bytes
+# with `vopenshell call --expect-policy examples/dealpulse/policy.yaml`.
+# Replace REPLACE_ME_BUCKET with the public snapshot bucket before deploying
+# (README), and publish the resulting file: callers compare it byte for byte.
+#
+# Filesystem
+# - The system directories and the application (/app) are read-only; only
+#   the working directory /sandbox, /tmp and /dev/null are writable. Sync
+#   keeps the accepted snapshot and the local inbox under /sandbox/data.
+# - include_workdir: true, with /sandbox listed under read_write as
+#   vOpenShell requires. OpenShell needs a working directory the sandbox
+#   user can write; DealPulse's own, /app, belongs to root, so the image
+#   adds /sandbox (examples/dealpulse/Dockerfile.vos) and /app stays
+#   read-only.
+# - Landlock is a hard requirement: the sandbox does not start without the
+#   filesystem rules (vOpenShell refuses best_effort).
+#
+# Process
+# - The image's non-root user `app`, uid 10001 (DealPulse's Dockerfile:
+#   `useradd -r -u 10001 app`, `USER app`). Upstream OpenShell takes only
+#   numeric IDs (or `sandbox`), so the user is given by number. The group is
+#   left out: `useradd -r` picks a system gid, and the VM takes the primary
+#   group from the user's /etc/passwd entry. The VM does not read the image
+#   before ADMIT: a user it cannot run (ID 0, or no such entry) FAULTs the
+#   deployment when the sandbox starts. scripts/build-dealpulse.sh checks the
+#   built image first (uid 10001, uid and gid not 0).
+#
+# Egress: deny by default. One rule allows GET on four path patterns:
+# - GET of the metadata and of the content of serving/latest.json (the
+#   manifest naming the current snapshot) and of serving/versions/*.json.gz
+#   (the immutable snapshot versions), in the public bucket, as
+#   dealpulse.sync reads them (google-cloud-storage 3.17.1 reading
+#   anonymously, STORAGE_EMULATOR_HOST in deploy.toml). Measured requests:
+#     GET /storage/v1/b/B/o/serving%2Flatest.json?projection=noAcl&...
+#     GET /download/storage/v1/b/B/o/serving%2Flatest.json?generation=N&alt=media&ifGenerationMatch=N
+#     GET /storage/v1/b/B/o/serving%2Fversions%2F<rev>-<sha256>.json.gz?...
+#     GET /download/storage/v1/b/B/o/serving%2Fversions%2F<rev>-<sha256>.json.gz?...
+#   On storage.googleapis.com:443 only, with L7 inspection (protocol: rest)
+#   that blocks (enforcement: enforce) any other method or path on the
+#   request line: no other object, no other bucket, and no write to any
+#   bucket. In particular sync's uploads of searches with no match
+#   (POST /upload/storage/v1/b/B/o?uploadType=multipart, to inbox/) are
+#   refused inside the VM and never reach GCS (deploy.toml). Naming only the
+#   host would let the sandbox write into any bucket, an attacker's
+#   included, since the host is shared by every GCS user.
+# - allow_encoded_slash: true. GCS puts the object name in one path
+#   segment with its slashes encoded (serving%2Flatest.json), which OpenShell
+#   refuses by default. With the option, OpenShell keeps %2F in the
+#   canonical path and matches the rules against it; it resolves real dot
+#   segments and rejects any `.` or `..` behind %2F. `*` stops only at a
+#   real `/`, so
+#   serving%2Fversions%2F*.json.gz matches any object name under
+#   serving/versions/ ending in .json.gz in this bucket, and nothing else.
+# - Measured on gcp-tdx with the previous policy: HEAD passes the GET rules,
+#   and a GET carrying X-HTTP-Method-Override reaches GCS, which honors the
+#   override (OpenShell does not read the header). Writes are therefore
+#   refused by the policy and by GCS together: every request is anonymous,
+#   so GCS refuses any write it is asked for.
+# - Only /usr/local/bin/python3.13, the kernel-resolved executable of the
+#   image's python3 and of uvicorn (OpenShell matches the real path, not the
+#   python3 link), and what it starts.
+# - Nothing else: no other host, method or port; in particular no GCE
+#   metadata server (169.254.169.254, metadata.google.internal: vOpenShell
+#   refuses link-local hosts and OpenShell refuses them at run time), no
+#   oauth2.googleapis.com, no gateway (host.openshell.internal).
+# - What an allowed read can still carry is bounded, not zero. Query strings
+#   cannot be allow-listed (an allow rule constrains only the parameters it
+#   names and lets others through), and headers (User-Agent, x-goog-*) and
+#   the number and timing of requests are not constrained either. All of it
+#   reaches only Google's GCS frontend for these paths: Google sees it,
+#   and our bucket's access logs (when enabled) record it.
+
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app]
+  read_write: [/sandbox, /tmp, /dev/null]
+
+landlock:
+  compatibility: hard_requirement
+
+process:
+  run_as_user: "10001"
+
+network_policies:
+  gcs_snapshot:
+    name: gcs-snapshot-read
+    endpoints:
+      - host: storage.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        allow_encoded_slash: true
+        rules:
+          - allow:
+              method: GET
+              path: /storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Flatest.json
+          - allow:
+              method: GET
+              path: /download/storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Flatest.json
+          - allow:
+              method: GET
+              path: /storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Fversions%2F*.json.gz
+          - allow:
+              method: GET
+              path: /download/storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Fversions%2F*.json.gz
+    binaries:
+      - path: /usr/local/bin/python3.13

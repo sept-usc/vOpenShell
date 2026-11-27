@@ -1,0 +1,21 @@
+# GraphQL persisted queries.
+version: 1
+network_policies:
+  gql:
+    endpoints:
+      - host: api.example.com
+        port: 443
+        path: /graphql
+        protocol: graphql
+        enforcement: enforce
+        persisted_queries: allow_registered
+        graphql_persisted_queries:
+          abc123:
+            operation_type: query
+            operation_name: Viewer
+            fields: [viewer]
+        rules:
+          - allow:
+              operation_type: query
+    binaries:
+      - path: /usr/bin/gh

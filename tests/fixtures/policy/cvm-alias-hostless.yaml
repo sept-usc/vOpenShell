@@ -1,0 +1,11 @@
+# A hostless endpoint matches every host name on its port; for a gateway
+# alias upstream dials the gateway before it applies allowed_ips.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - port: 17670
+        tls: skip
+        allowed_ips: ["10.0.0.0/8"]
+    binaries:
+      - path: /usr/bin/curl

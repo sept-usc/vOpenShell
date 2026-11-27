@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "platform": "gcp-tdx",
+  "release_id": "36feeefb0e6a2f4104fb0c55de32f73ef471542da9a123323fb01da7165a8b79",
+  "image_name": "vos-tdx-prod-36feeefb0e6a",
+  "openshell_commit": "8719fc9f37a93dd96435cf6753ae53c8ee8809e6",
+  "golden_pcrs": {
+    "0": "0cca9ec161b09288802e5a112255d21340ed5b797f5fe29cecccfd8f67b9f802",
+    "2": "ea29aa438ebdf37b58527035b144263a9ca4b82bc0d230337b3f1b1d57989ddd",
+    "4": "7a94ffe8a7729a566d3d3c577fcb4b6b1e671f31540375f80eae6382ab785e35",
+    "7": "900511ae53ce35764c51737cad2ac4aa8e0978c69cd76f16c93d6fec3b2c4e03",
+    "11": "1376cfe817867aff34b8cd5117880fab3a017571892517a0bafd212136992fab",
+    "12": "0000000000000000000000000000000000000000000000000000000000000000",
+    "13": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "artifacts": {
+    "docker-static-tgz": "995d1ef289677f74fd58d8d2c35727b6a4ee389c69db8638a3e42d0487aa5b0f",
+    "openshell-gateway": "2b140b61a344935ba07584fc63125f14fa9805594c3b83e46dafa1eaf1e48ea4",
+    "openshell-cli": "233215da2da942233cf0473022d4bb26bf9fa6e72af835aea9d1b2415e983840",
+    "openshell-supervisor-image-tar": "3164984d65181ccdf1690014230be216f90843e458c00c30a36f13a0ae9feb10",
+    "openshell-sandbox-image-tar": "26605eff60087853fc21a66d71a513e0e14a522b901655ee7db145ea97c26e7f",
+    "vopenshell-attestd": "3f0c97353b8670172b16c8e57af789f0e8d4cccccaaf8fad3baa5649e982556e",
+    "vopenshell-guest": "e6c5ef4d32325bbae4efaa3f0eb65808bae4e5bf21fec1e3465c03749e74dffb",
+    "openshell-provider-profiles": "b02a3c21bbd00457c63db92103fb2f2a66d8ad6e5167bba3ae8a9e56c6d62912",
+    "uki-authenticode": "2b0101113db1a70c6524e5955d52601b20087149484b508a4aea98c0c9c10dca",
+    "secure-boot-db": "35364c5b2a8fcde141ae6439d1cd0f4202e59acf3c426567b57e85a0e2731351",
+    "secure-boot-pk": "399ee1aae186e0246584b6a99ff831c812992ac8fb6ceaa8238c2421ac6da42b",
+    "secure-boot-kek": "3e83aac525476434b4a7a620fc5f2ea8d872b25a302849e082b4d9ec3366978f",
+    "secure-boot-dbx": "14bbeada46dcb45efb204f3dce6b80b346b87294c04690a1dd121c4136afaca9",
+    "uki": "42d24081a3bddb4e3ca648a2b8842450d2c37d20f49850f21970466f567826ac",
+    "gateway-toml": "63b83e659bf1b395ac9f947dba85117d42dc2290a47214bd7a845497ff5ab5a0",
+    "openshell-supervisor-image": "91161c2e1a63102df8b4deda4fa75e7a4858d7a8d03e43e14530371a58a6012d",
+    "openshell-sandbox-image": "6f2d365c3e6da9eec81b92939917a446e5b68d1b4b4c602973f1bd5519b8c51f"
+  },
+  "tdx": {
+    "mrtd": "f21e6b48743fe14c2d090078ca1197f09ae4c99438677f2c79901ef80e2aeefe2f9a7eb6e3eb3b5047c4f1511731e5d3",
+    "min_tcb_evaluation_data_number": 20,
+    "firmware_sha384": "624ac419f063f0d17a261e6ba512174cd174194ffd06e72531dce3514ec7e148aa876331b95dfa20cd4341004b280fb1",
+    "rtmr1": "e6306d4827799a0b85d5645231319e551de99749c1b1e58f364c6b4ef6c414c3a8f4dbbd574857ba30ebf6c2aa6c0d6f",
+    "rtmr2": "fbc5b39cbeec6b3e0c5dcb72b98dfb568a0117b081d7be5c99d78c0372f276422a41beb7852209db18a5be2a3e1c3be8",
+    "rtmr0": {
+      "cfv": "98f78a03fdbd6f31e54b65dd0518b9a043b05c700339efb71ffae8335d6d1e60395dc5b0c719d5c1ccb41af64fd88849",
+      "secure_boot": [
+        "2cded0c6f453d4c6f59c5e14ec61abc6b018314540a2367cba326a52aa2b315ccc08ce68a816ce09c6ef2ac7e514ae1f",
+        "c3935b2f46aa02780d6ced83790bcddf9e535eb335508c7198da86fb6eabbf1ad8212bcf247b39f5bed0d630d626867d",
+        "8ab0b7c3a1c2cf007c28863f261496e498106de1d60f0aa4692055051bdcc784d0dbaa9c5fbd25e81c8ad7e28573f90c",
+        "ee0091515fdf872ed7a48651b767a6d726802ac43bb881ac50cbebe348a4f9b86031fa13f4ccb43a48b407fca538007f",
+        "4285252d954a0241a9788ee5c54ea6e0f1e0df7ff39c7c1ea81888cfd2d37a4b7888f38a2c0e0b6336df972ed6cbadd9"
+      ],
+      "db_authority": "aa2315e7dea4299734320920e6d46ac888a935c430e8d7126d83dbf9157673637689a8559aa63a2bb6dcd82aee3eac92",
+      "hosts": [
+        {
+          "label": "c3-standard-4",
+          "td_hob": "d587edd195019c7d650a7f6d2df37275e2fb2250d21770f02c4df72457b74dcd659d9974f645d708446ca9af192593b4",
+          "acpi": [
+            [
+              "f60c35e53bb21b4675cfa8db310ec88e38cd369d8d463acdde815122fa8b893b8896a5783b538856693ed7645ddb897e",
+              "509dcfe10beb5d470c40f25e30895370948831b9cf79db15d977e7bba8eb42f7200212071ad8b19d6011759779eced5a",
+              "0bb0afa008873bdc20dee0f741da7896c2bfeee94ae52e9bdbf94bc87c32d04a4b1f1d824490f1dae574ff6d4e4bb0b3"
+            ],
+            [
+              "ee0cc4f8fa34d548c7bad109ad5da7a7469c6a84967b919120b63bdfd9a50def29f37e0b7f0d40110304c70f1615998f",
+              "957129f88ef987bf483b2fd0b8b7fab43b5477e394a683f74fbf662217e8fa2279c2fed9b877ccea0c9b9be916b55cca",
+              "907ef51edac9516a30aa3ab4278f413edb2b4d42890ec11d0e066c6dfd46116de37ba18a2681e31690666058811636a6"
+            ],
+            [
+              "ee0cc4f8fa34d548c7bad109ad5da7a7469c6a84967b919120b63bdfd9a50def29f37e0b7f0d40110304c70f1615998f",
+              "957129f88ef987bf483b2fd0b8b7fab43b5477e394a683f74fbf662217e8fa2279c2fed9b877ccea0c9b9be916b55cca",
+              "70cb7693cd1bee8a9870f8ab7b049e06960196c7f3c1a486b771d8205446ede22d45b7bcc3bbc0e9ec44b5eb7df3b84d"
+            ]
+          ],
+          "boot_variables": [
+            "7210af19145ec2a8e250a7fe8e9eeeac1301e524daab82366c36be614dc35402a289101e48cad61c45337f2f32c14fdc",
+            "a25333c7aec2e0993034938c7f11893b3c2bcaf67e88c342a3d586f6f7fae2c6a1247a9ed86988080a6d4be497d4fbb6",
+            "23ada07f5261f12f34a0bd8e46760962d6b4d576a416f1fea1c64bc656b1d28eacf7047ae6e967c58fd2a98bfa74c298"
+          ],
+          "td_attributes": "0000000010000000",
+          "xfam": "00000000000602e7"
+        },
+        {
+          "label": "c3-standard-8",
+          "td_hob": "39e89cd8ec6f35e35e86a9b2f9b6b4bdf0e71abc8bcb67f9ba48f37f511d865e909dca970cf364f926b2738435d41341",
+          "acpi": [
+            [
+              "4f05c33562742acf0a28bf864a5eb00f6f2478ee1971b87d3688f3071a537cbab66f6ce4825deb02ed1aa0e83f0493f5",
+              "4274fedfa6abefe0062c5734ff82cd2c9092cdb51134ec4762d5c802d743316c9f0cdaa497a843811d0d5620cc252562",
+              "89b98ddbff5c9ab5dc70f3e84330219709e867f8ab8e0376bfeec2a6927d2ad50f9664f5b9a8f5d45a2673f8a92722d0"
+            ]
+          ],
+          "boot_variables": [
+            "7210af19145ec2a8e250a7fe8e9eeeac1301e524daab82366c36be614dc35402a289101e48cad61c45337f2f32c14fdc",
+            "a25333c7aec2e0993034938c7f11893b3c2bcaf67e88c342a3d586f6f7fae2c6a1247a9ed86988080a6d4be497d4fbb6",
+            "23ada07f5261f12f34a0bd8e46760962d6b4d576a416f1fea1c64bc656b1d28eacf7047ae6e967c58fd2a98bfa74c298"
+          ],
+          "td_attributes": "0000000010000000",
+          "xfam": "00000000000602e7"
+        }
+      ]
+    }
+  }
+}

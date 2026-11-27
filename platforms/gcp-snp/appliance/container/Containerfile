@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Pinned, containerized mkosi for the vopenshell gcp-snp appliance image.
+#
+# Provenance: adapted from AgentLockbox deploy/mkosi/container/Containerfile
+# (the user's own code, Apache-2.0). Changes: the base image is pinned by
+# digest (AgentLockbox left a TODO for it), its packages come from a fixed
+# Debian archive snapshot, `fdisk` (for sfdisk) is added for the GCE size
+# padding step, and nothing signs: the image build needs no key.
+#
+# Why a container: the appliance pins Debian with `Snapshot=`, which needs
+# mkosi from main (newer than every tagged release). The container carries one
+# pinned mkosi plus the Debian image-build tooling, so the build does not
+# depend on the host. scripts/build-image.sh runs it with
+# `docker run --privileged` (loop devices, dm-verity, nested user namespaces).
+#
+# Four pins, bumped together with the golden PCRs re-recorded afterwards:
+# this base digest, DEBIAN_SNAPSHOT and MKOSI_COMMIT below, and `Snapshot=`
+# in ../mkosi.conf. The tools here (systemd-repart, ukify, mkfs.erofs,
+# mkfs.vfat, sfdisk) write the image's bytes, so the release ID is
+# reproducible only with the same tool versions.
+
+ARG BASE_IMAGE=debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
+FROM ${BASE_IMAGE}
+
+# mkosi main commit that supports `Snapshot=` (the unreleased v27), as used
+# and validated by AgentLockbox.
+ARG MKOSI_COMMIT=50c8feb6554cc4a226cb6e4c51b05ca0e7373f7b
+
+# The Debian archive snapshot the base image was built from (its
+# debian.sources names it in a comment): every package below comes from it,
+# so building this container on any day installs the same versions. apt
+# still checks the archive signatures; snapshot Release files are past their
+# Valid-Until date, so that check is off.
+ARG DEBIAN_SNAPSHOT=20261005T000000Z
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN printf '%s\n' \
+        'Types: deb' \
+        "URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}" \
+        'Suites: trixie trixie-updates' \
+        'Components: main' \
+        'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \
+        '' \
+        'Types: deb' \
+        "URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}" \
+        'Suites: trixie-security' \
+        'Components: main' \
+        'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \
+        >/etc/apt/sources.list.d/debian.sources \
+    && echo 'Acquire::Check-Valid-Until "false";' >/etc/apt/apt.conf.d/50snapshot
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl git \
+        python3 python3-venv python3-pip python3-pefile \
+        python3-setuptools python3-setuptools-scm \
+        apt mmdebstrap debian-archive-keyring dpkg-dev gnupg \
+        systemd systemd-repart systemd-ukify systemd-boot-efi \
+        openssl binutils fdisk \
+        cryptsetup-bin dosfstools mtools e2fsprogs squashfs-tools erofs-utils \
+        cpio kmod bubblewrap uidmap zstd xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# mkosi from the pinned commit, built with the setuptools of the Debian
+# snapshot above: --no-index fetches nothing from PyPI (mkosi has no runtime
+# dependencies), so no unpinned code runs in this image.
+RUN python3 -m venv --system-site-packages /opt/mkosi \
+    && /opt/mkosi/bin/pip install --no-cache-dir --no-index --no-build-isolation --no-deps \
+         "mkosi @ git+https://github.com/systemd/mkosi@${MKOSI_COMMIT}" \
+    && ln -sf /opt/mkosi/bin/mkosi /usr/local/bin/mkosi
+
+RUN mkosi --version
+
+WORKDIR /work
+ENTRYPOINT ["mkosi"]

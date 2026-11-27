@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Public access: an agent service that end users verify before calling.
+# Calls need no signature. The boot's access mode is fixed when the VM
+# starts (instance metadata `vopenshell-access`) and must equal `access`
+# below. Format 5 (crates/cli/src/config.rs); paths are relative to this
+# file. A boot takes this one deployment; once it closed, end users verify
+# it at stage `deployed` (README).
+#
+#   scripts/build-demo-agent.sh     # writes out/images/demo-agent-vos1.tar
+#   vopenshell deploy --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --deploy examples/public-service/deploy.toml
+
+format = 5
+
+# The boot's one sandbox.
+[agent]
+name = "demo-public"
+command = ["/usr/local/bin/python3", "/app/server.py", "--host", "127.0.0.1", "--port", "8080"]
+env = { DEMO_GREETING = "hello from a verifiable vopenshell service" }
+
+[agent.image]
+tar = "../../out/images/demo-agent-vos1.tar"
+
+# Outer layer: vOpenShell's policy, signed into ADMIT.
+[policy]
+access = "public"
+
+[[policy.routes]]
+name = ""
+port = 8080
+
+# Inner layer: the OpenShell sandbox policy, signed verbatim and enforced by
+# OpenShell. End users pass the same file to --expect-policy.
+[policy.openshell]
+file = "policy.yaml"

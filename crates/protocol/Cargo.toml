@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vopenshell-protocol"
+description = "Shared vopenshell types and formats: canonical JSON, ledger digests and replay, rd/qd, deploy requests, evidence, claims"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+thiserror.workspace = true
+# Pure Rust Ed25519 (no I/O): the shared ADMIT rules verify owner signatures
+# and check owner and caller keys (`keys`, `tracker`, `admit`).
+ed25519-dalek.workspace = true
+# Decoded deploy secrets are checked without leaving copies behind
+# (`DeploySecrets::from_header`).
+zeroize.workspace = true
+
+[lints]
+workspace = true

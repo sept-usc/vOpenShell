@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: AgentLockbox deploy/mkosi/skel/usr/lib/systemd/network/90-alb-dhcp.network.
+#
+# DHCP on physical Ethernet (the gVNIC). The image has no Google guest agent,
+# so nothing else configures the NIC. `Kind=!*` keeps virtual interfaces
+# (Docker's default bridge docker0, which no container uses) out of this
+# match, and networkd leaves a link no file matches alone. The lease's DNS
+# server (on GCE the metadata server, 169.254.169.254) goes to
+# systemd-resolved, whose stub on 127.0.0.53 is the image's /etc/resolv.conf:
+# the endpoint resolves registry hosts through it for an image pull. The
+# lease's search domains are not used.
+[Match]
+Kind=!*
+Type=ether
+
+[Network]
+DHCP=ipv4
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+
+[DHCPv4]
+UseHostname=no
+UseDomains=no
+# The image has no time synchronization client, and the lease's NTP
+# servers are not used: the guest clock is the hypervisor's.
+UseNTP=no

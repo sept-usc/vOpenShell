@@ -1,0 +1,396 @@
+{
+  "name": "gcp-testpki-restricted-deployed",
+  "description": "gcp-snp format signed by the test PKI (test AMD chain, test Google chain), restricted access, one deployment.",
+  "expected_verdict": "PASS",
+  "expected_failures": [],
+  "now_unix": 1791244800,
+  "request": {
+    "nonce_b64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+    "tls_peer_spki_sha256": "bf298435864a01518fdd4f109dbec75f2a31dae3685480f343d199c9507bf2a4",
+    "expected_owner_pubkey_b64": "2CNwuy5ITKB+sKiCsf5PnM+tBMfNlgf0VPYalAt9i4U=",
+    "expected_access": "restricted",
+    "stage": "deployed"
+  },
+  "policy": {
+    "allow_mock": false,
+    "expected_policy": null,
+    "expected_policy_hash": null,
+    "expected_deploy": null,
+    "expected_image": null,
+    "expected_callers_b64": null,
+    "caller_pubkey_b64": null,
+    "min_tcb": null
+  },
+  "anchors": {
+    "google_ak_roots_der_b64": [
+      "MIIDPjCCAiagAwIBAgIBATANBgkqhkiG9w0BAQsFADBQMR8wHQYDVQQKDBZ2b3BlbnNoZWxsIHRlc3QgR29vZ2xlMRUwEwYDVQQLDAxHb29nbGUgQ2xvdWQxFjAUBgNVBAMMDUVLL0FLIENBIFJvb3QwHhcNMjAwMTAxMDAwMDAwWhcNNDUwMTAxMDAwMDAwWjBQMR8wHQYDVQQKDBZ2b3BlbnNoZWxsIHRlc3QgR29vZ2xlMRUwEwYDVQQLDAxHb29nbGUgQ2xvdWQxFjAUBgNVBAMMDUVLL0FLIENBIFJvb3QwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCuoc2+ebXdx4/5kTRw0yzIaVwkObKwyeZNoRm5wAz93j6JJu/twA1n0MrSq0rbQVH1yAQ8vmk2tiihsERFaEdQCDaAjIqfKUM+/rw49+GmM2OsVs14mOeEfowWLlZWBJLxPzLLN5Rl8A51D6X45xkwL8vO83tO3ZmGXhcYpwRqXg9OUVjC8P2k8l/rPfW35d2aHOdKscdoHPSvjiMX1v2lZR0G0KmivTRKVkyFC9ux6IIrMajTwmbxJcd18/62lJvH26rZ9ivkaNdlLprKtNNo+dgziwnD5doxrVmGJ53e9TbSJVKk438a5yYaIxbzGdQwMQNzQMEYXc2msNNs83t9AgMBAAGjIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMA0GCSqGSIb3DQEBCwUAA4IBAQAyUeNGBn938n23GwHK0+8+dcWQWP00L+zba2ZBndGW0w1rxCxEFghHyunWrB+yX1hi1ewHElJHV+f0NOpuWPEr3cp3g8GSyc4m+Sty7TKxAtpQVLzBlvxMgaZVHaKn3zHc8nwNVwyUvo+LT06mOgMsBtN4WIsVt/wWTA/8j09eK1JOhRUKFk0B58qucMnbxzu5lxra5bogf1LpJSe+YY81w+nBXQhPkupvS5GNBYEsKmlCyXysYk+Yb+PZ/WOmjMlnwVmFQu++1/Cm5aG8xqQQkRcED4kF5XylNPAbXEJrhcTpBIjVaF8rFxaS+pyD+FuX/pjWZlt5/ZncCjj45fD/"
+    ],
+    "google_ak_intermediates_der_b64": [
+      "MIIDSTCCAjGgAwIBAgIBAjANBgkqhkiG9w0BAQsFADBQMR8wHQYDVQQKDBZ2b3BlbnNoZWxsIHRlc3QgR29vZ2xlMRUwEwYDVQQLDAxHb29nbGUgQ2xvdWQxFjAUBgNVBAMMDUVLL0FLIENBIFJvb3QwHhcNMjAwMTAxMDAwMDAwWhcNNDUwMTAxMDAwMDAwWjBYMR8wHQYDVQQKDBZ2b3BlbnNoZWxsIHRlc3QgR29vZ2xlMRUwEwYDVQQLDAxHb29nbGUgQ2xvdWQxHjAcBgNVBAMMFUVLL0FLIENBIEludGVybWVkaWF0ZTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAOQ3ExqQxetTfOOyz1u6vf7YBxlfJ/OpiN1JlhQo22tSVF3hVETyU2HHT2z9BsJwDux8J6MASIj/CG/8WUZAB8CfiQCMYDbczbdYaQK9WBG1Aj/bYtk95WwkZIMILVkFIM6iDSmgcVdfjFZzvXA20bntUxaSA1CVvjuiHwVHUPf0FuYwR6sMhQt4ZgnzS7Z5Yk07+cveY4Jz2c/BNKLzQmYwnAxm3PV9YOCXuAGJJizZmyh8vSAHgsi3EJiN/VWoO5zCt8ihmBnvxjiQrFwot7aki8jxAxsm33gpc2nKYxncMZQhXpFPqKrS/zuL9V31B3anbvEvF+6638xA7vjha1kCAwEAAaMmMCQwEgYDVR0TAQH/BAgwBgEB/wIBADAOBgNVHQ8BAf8EBAMCAQYwDQYJKoZIhvcNAQELBQADggEBAEA+epf/wkrej9Hm2C/Mvi4FHUcsM9EpQJ178Yv47PYdwz6IXLC3QEV31J+JdiKMOWs8lJPcPEaeJUepfY2Brv1mu0UZwIsRVzvfd/5x/2x8CQvB4QtYMqAnVRVL6AzFrxW4tWskIHFRRqJ9ORm5g04a19x1Mk4z6W4kqmlxJxA01O9K/OehV/a9rZsGq4hFvM99eC6VYliWtmCeV0zPNq0xui0fqeHMfDysoS+SHxWlm40lwt+zamB71SuHc7j3UUPF9/oJSPBwTyqu8UUdtnL3/jJZnZVY3cOHbOw5l1gwztT215PpCfhQ7pW1un/Svu+frboXOYUvN8tVAtZUaYQ="
+    ],
+    "amd_chains": [
+      {
+        "product": "Milan",
+        "ark_der_b64": "MIIDoDCCAk+gAwIBAgIBATBGBgkqhkiG9w0BAQowOaAPMA0GCWCGSAFlAwQCAgUAoRwwGgYJKoZIhvcNAQEIMA0GCWCGSAFlAwQCAgUAogMCATCjAwIBATBIMRwwGgYDVQQKDBN2b3BlbnNoZWxsIHRlc3QgQU1EMRQwEgYDVQQLDAtFbmdpbmVlcmluZzESMBAGA1UEAwwJQVJLLU1pbGFuMB4XDTIwMDEwMTAwMDAwMFoXDTQ1MDEwMTAwMDAwMFowSDEcMBoGA1UECgwTdm9wZW5zaGVsbCB0ZXN0IEFNRDEUMBIGA1UECwwLRW5naW5lZXJpbmcxEjAQBgNVBAMMCUFSSy1NaWxhbjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANstBAXAhXxJU/Rp0MnBXYJ6PupunUs66HsReruUicKfG9JhS4sRCS+2LkWnNuXjC8bL8uPlbfRBjcdiJeIb6/qDGAFjLA3XklfPYRg9Ko7zVXfy5fer93+CsT5unnrfLbZk9CU17S/0K15kTseukdnYyoxxZ9JtGdqBGDspGoLQUfFiRQ2FpNwN1+DcdkBf6UmfUZgbIIta+TpiBD1bjWUxN5j6oHYDp7UpKRIgUUhIHTeJr9G1H4cYF5esQv8wSehqgC/IfDid86u4GlektS+kmQEmgtjh6VxYlix0uR80QBQVcEEKDpkND+numereiRsfm59lLBghdrCVLgYfqRkCAwEAAaMjMCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwRgYJKoZIhvcNAQEKMDmgDzANBglghkgBZQMEAgIFAKEcMBoGCSqGSIb3DQEBCDANBglghkgBZQMEAgIFAKIDAgEwowMCAQEDggEBAD6ukduoygAP/4PrQe30SK9UsHbcuk9DAtVENN3OjrcMyvePEtPFF+QoWxhweA+hpDLaR2JEuujqWZiYdfVpXoVa5KxpP/P4NM8qM56eU0Rra6fznGrtqczzzev6x43l4pqL3ICAOA14q7tmMYCO2PkamiFlmETZVLvHM3OyffHNOJg6hkrfnKLuh6QTSPmAeQHNUxoEUlrH4Emk9Zlpyh2JBHAv8gJ5R+wy1gJOt4XuYgd00yPaP9nPptW+z09srvn9QoVHB5bRWUJjGBYdFierlr/0twxYfz12PTwLvE7edo231+ORqW2mkAFnnGBadIl1yBTxhPcdBGKNZxgcYbM=",
+        "ask_der_b64": "MIIDozCCAlKgAwIBAgIBAjBGBgkqhkiG9w0BAQowOaAPMA0GCWCGSAFlAwQCAgUAoRwwGgYJKoZIhvcNAQEIMA0GCWCGSAFlAwQCAgUAogMCATCjAwIBATBIMRwwGgYDVQQKDBN2b3BlbnNoZWxsIHRlc3QgQU1EMRQwEgYDVQQLDAtFbmdpbmVlcmluZzESMBAGA1UEAwwJQVJLLU1pbGFuMB4XDTIwMDEwMTAwMDAwMFoXDTQ1MDEwMTAwMDAwMFowSDEcMBoGA1UECgwTdm9wZW5zaGVsbCB0ZXN0IEFNRDEUMBIGA1UECwwLRW5naW5lZXJpbmcxEjAQBgNVBAMMCVNFVi1NaWxhbjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANLDeMaVonIqVD95d4shZ1Zot33gkwhTt2RNHj49/3mQ4XZrsfwwrShPWXg8rQBk0cbh3QuboruumlUKc6UrldbtEN39NE2v99GXqkg1NWsG/WA8g71llnXUXtSgoGFITjQIewrPuN8pAjx0oMYWOuaFjLhtsMVWwttmZMdBaMrCPknX5/ajdTf+oEB1P5ZSf8rAN5FYNM2mOY3bSBzUcMXqVwlN0Hw6Tyn7Ixx1dbSptMZSOyMRpNoK1k30b2cSngjK7EwZswSGexgndn3bPj7BebOEN3aQ/wzpuS4vQBg57xIWySVuksGF3ckSLRUGWxJPJ8EpT5f8D6pDdjwJi60CAwEAAaMmMCQwEgYDVR0TAQH/BAgwBgEB/wIBADAOBgNVHQ8BAf8EBAMCAQYwRgYJKoZIhvcNAQEKMDmgDzANBglghkgBZQMEAgIFAKEcMBoGCSqGSIb3DQEBCDANBglghkgBZQMEAgIFAKIDAgEwowMCAQEDggEBAAuoDXATH0J/ed6P/kzXPbVjBXU7mHGqwFI93Z6lzOfEQaAFZWM0SVJ1NQnV4R0t3tFT0qXlFKojXh5SfyGg7c/DzSUiK4PmZ9tSG9dgRLoJEZg3uV4ZwLtj0IBhr3V3s2RNNWTNzMGwR0ddlezFHctVSEXU+sjZfueuJNxZCfa0BNWiVQ88trSRjHsT5tj6NujQWKe09lZYSyMwxfJdZUP9jP5lUgaFanI7GeIXCRBIZQwKp/Ff2d7W2PQYFto/0LUdmVhABS6bo+XcvR15KkWiRUA/BSxqRGcgu/wgkRlZybR3BvYw7UNWHlgqRI9Im+33lHL9b+FrkfxgX/p8WeI="
+      }
+    ],
+    "mock_signer_pubkeys_b64": []
+  },
+  "collateral": {
+    "vcek_der_b64": null,
+    "ak_intermediates_der_b64": []
+  },
+  "manifest": {
+    "version": 1,
+    "platform": "gcp-snp",
+    "release_id": "f7a5b10c672d983684391997242cc08f51303b253bb1f8e89052a07a247c5f2f",
+    "image_name": "vos-test-image",
+    "openshell_commit": "8719fc9f37a93dd96435cf6753ae53c8ee8809e6",
+    "golden_pcrs": {
+      "0": "7b1ef633ed5a6bb642e549730941278249ad7a58f3a4dbb7257da0e70098f771",
+      "2": "96a5cf897a8a73dbf9b7adfcdd7f9235c139042488297131f29ae3b31d50b95e",
+      "4": "fe253ff61b207f37e09b294ff4d5a481af6d832463bbe270a4288189c64502e9",
+      "7": "f8a4c5889020fa79086c08072821d25f8c108f81822a4aa131c4c722406ec89f",
+      "11": "aa5cb03461ea61bdaf11095bb04b8c0fe3e37f9a05b70e3d836cfaae0c1645cb",
+      "12": "5b8dc7cd5076e96adcff1a82d2156cb0a8a3e05e6bcbeae897c8918aefcad08c",
+      "13": "e7e0320148f8218100342e0d2e9775fa40c5060fb4877caf858d12c7b7c408b9"
+    },
+    "artifacts": {
+      "gateway-toml": "66bacc291d80bd7cde23a87b88bb799881fc887323661f5c362d3d727f5d5344",
+      "openshell-supervisor-image": "b6bc669829202baca7b50dbaa6c179e4d6422b2d920bbc21e25bf8d78d29e80d"
+    },
+    "tcb_floor": {
+      "bootloader": 3,
+      "tee": 0,
+      "snp": 8,
+      "microcode": 115
+    }
+  },
+  "bundle": {
+    "version": 2,
+    "platform": "gcp-snp",
+    "nonce_b64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+    "boot_id": "766f732d746573742d626f6f742d3031",
+    "endpoint_spki_sha256": "bf298435864a01518fdd4f109dbec75f2a31dae3685480f343d199c9507bf2a4",
+    "live": {
+      "containers": [
+        {
+          "id": "b9bad62112e78630b527c61729ddc2b498835ab5ab0804c2f3f35dc10ecc4328",
+          "name": "openshell-supervisor-demo",
+          "running": true,
+          "started_at": "2026-10-05T21:49:59.987654321Z",
+          "restart_count": 0,
+          "image_id": "sha256:b6bc669829202baca7b50dbaa6c179e4d6422b2d920bbc21e25bf8d78d29e80d",
+          "role": "supervisor",
+          "owner": "demo"
+        },
+        {
+          "id": "de21981b3c627ca500b50f15748be7725cb237e024fdb694de879281bae5bde4",
+          "name": "openshell-sandbox-demo",
+          "running": true,
+          "started_at": "2026-10-05T21:50:00.123456789Z",
+          "restart_count": 0,
+          "image_id": "sha256:ab3f61763900497ddbef2c49efb471f598977f9a9c42d4fbd578ac26de9425f5",
+          "role": "workload",
+          "owner": "demo"
+        }
+      ],
+      "units": {
+        "dockerd": "3538035ad9649afabaad12e73dd0e6ce",
+        "openshell_gateway": "525b3ac52efdfd5acce283eab677f209",
+        "vopenshell_guest": "7b712c04d0120faa911dface48eb8921"
+      }
+    },
+    "ledger": [
+      {
+        "seq": 0,
+        "kind": "GENESIS",
+        "body": {
+          "attestd_version": "0.1.0",
+          "boot_id": "766f732d746573742d626f6f742d3031",
+          "pcr8_start": "0000000000000000000000000000000000000000000000000000000000000000",
+          "platform": "gcp-snp",
+          "release_id": "f7a5b10c672d983684391997242cc08f51303b253bb1f8e89052a07a247c5f2f"
+        },
+        "digest": "c75836c1879c8a958985cbf3cdebbd28a27eff0edb96790eb0e1b0b9ac9d4db8"
+      },
+      {
+        "seq": 1,
+        "kind": "OWNER_KEY",
+        "body": {
+          "access": "restricted",
+          "owner_pubkey_b64": "2CNwuy5ITKB+sKiCsf5PnM+tBMfNlgf0VPYalAt9i4U="
+        },
+        "digest": "c3ea5c42675a4cf8f68986199dbfcc6c4919873a0bb8c31d48df70398a438110"
+      },
+      {
+        "seq": 2,
+        "kind": "ENDPOINT_KEY",
+        "body": {
+          "spki_sha256": "bf298435864a01518fdd4f109dbec75f2a31dae3685480f343d199c9507bf2a4"
+        },
+        "digest": "2e7b5e319185ec8aa0383158191ce3797696f08ee61c28a0c9bde7a42c11d381"
+      },
+      {
+        "seq": 3,
+        "kind": "GATEWAY_READY",
+        "body": {
+          "ca_cert_sha256": "e961025647f5509fd65260381177902daf9491a995f67f1978c4153ddd0b86f1",
+          "ca_key_destroyed": true,
+          "gateway_toml_sha256": "66bacc291d80bd7cde23a87b88bb799881fc887323661f5c362d3d727f5d5344",
+          "gateway_version": "openshell-gateway 0.1.3-dev.61+g8719fc9f3",
+          "provision_cert_not_after": 1791288000,
+          "provision_cert_sha256": "e65c41b70d334cc07e27e410bfe629c0de5eff148746543f5d23b83a28012682"
+        },
+        "digest": "d87d6cc3595ad430b710950edeaf7560fe8b4ab67af49ba01b3772b63982e756"
+      },
+      {
+        "seq": 4,
+        "kind": "ADMIT",
+        "body": {
+          "request": {
+            "access": "restricted",
+            "boot_id": "766f732d746573742d626f6f742d3031",
+            "callers": [
+              "2CNwuy5ITKB+sKiCsf5PnM+tBMfNlgf0VPYalAt9i4U=",
+              "Ip5VPE9OoMi4DOpgQ2xEufTeWqet2aJUGlTzPgeV0z4=",
+              "BLDtJCVtUtuyTrL6mY9y5XoKhpTnnsXx19/JJcEMEho="
+            ],
+            "image": {
+              "upload": {
+                "tar_sha256": "e6a21ec79300ce27c8cc5f0525b771fe21b2257661511646dc0a5a511dce5b29",
+                "tar_size": 4096
+              }
+            },
+            "providers": [],
+            "sandbox": {
+              "command": [
+                "python3",
+                "-m",
+                "http.server",
+                "8080"
+              ],
+              "env": {
+                "LOG_LEVEL": "info"
+              },
+              "interactive": true,
+              "name": "demo",
+              "policy_yaml": "version: 1\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/usr, /lib, /etc]\n  read_write: [/sandbox, /tmp]\nlandlock:\n  compatibility: hard_requirement\n",
+              "services": [
+                {
+                  "max_request_bytes": 4194304,
+                  "max_sessions": 0,
+                  "name": "",
+                  "port": 8080,
+                  "websocket": false
+                },
+                {
+                  "max_request_bytes": 1048576,
+                  "max_sessions": 1,
+                  "name": "term",
+                  "port": 7681,
+                  "websocket": true
+                }
+              ]
+            },
+            "version": 5
+          },
+          "request_sha256": "e1e82f79ece139ad8d220b82c7817fcc29214e8d31f4e0c881718fc4404fb9f0",
+          "signature_b64": "IFhtq+D3ucA0nXkhNXSyC+3l/6UrtxsQvLGG4dZjWwyUxyCuO9SEsNu2Z8xfV1MsvB0JuRVPTajKCnwNYc/GAg=="
+        },
+        "digest": "cf8257f213d2bb145fb21cc54d80e1bc2bd69e619f47b6ebb0e276995343f714"
+      },
+      {
+        "seq": 5,
+        "kind": "IMAGE",
+        "body": {
+          "image_id": "sha256:ab3f61763900497ddbef2c49efb471f598977f9a9c42d4fbd578ac26de9425f5",
+          "repo_digests": []
+        },
+        "digest": "3dcbecc705ae3434e2a25830bfcf6b5994548601f76f9f6d4915a02e9c75f529"
+      },
+      {
+        "seq": 6,
+        "kind": "READBACK",
+        "body": {
+          "live": {
+            "containers": [
+              {
+                "id": "b9bad62112e78630b527c61729ddc2b498835ab5ab0804c2f3f35dc10ecc4328",
+                "image_id": "sha256:b6bc669829202baca7b50dbaa6c179e4d6422b2d920bbc21e25bf8d78d29e80d",
+                "name": "openshell-supervisor-demo",
+                "owner": "demo",
+                "restart_count": 0,
+                "role": "supervisor",
+                "running": true,
+                "started_at": "2026-10-05T21:49:59.987654321Z"
+              },
+              {
+                "id": "de21981b3c627ca500b50f15748be7725cb237e024fdb694de879281bae5bde4",
+                "image_id": "sha256:ab3f61763900497ddbef2c49efb471f598977f9a9c42d4fbd578ac26de9425f5",
+                "name": "openshell-sandbox-demo",
+                "owner": "demo",
+                "restart_count": 0,
+                "role": "workload",
+                "running": true,
+                "started_at": "2026-10-05T21:50:00.123456789Z"
+              }
+            ],
+            "units": {
+              "dockerd": "3538035ad9649afabaad12e73dd0e6ce",
+              "openshell_gateway": "525b3ac52efdfd5acce283eab677f209",
+              "vopenshell_guest": "7b712c04d0120faa911dface48eb8921"
+            }
+          },
+          "sandbox": {
+            "admission": {
+              "config_revision": 1,
+              "policy_hash": "sha256:acef70aadc107a18dbeecca258c7fbec8127fe97ad460cce6128f4d89ce0ebfb",
+              "policy_version": 1,
+              "provider_env_revision": 0,
+              "state": "accepted"
+            },
+            "effective_policy": {
+              "filesystem_policy": {
+                "include_workdir": true,
+                "read_only": [
+                  "/usr",
+                  "/lib",
+                  "/etc"
+                ],
+                "read_write": [
+                  "/sandbox",
+                  "/tmp"
+                ]
+              },
+              "landlock": {
+                "compatibility": "hard_requirement"
+              },
+              "version": 1
+            },
+            "effective_policy_sha256": "e3ea6e14357d7847b49dbe11f8d8f75ed75ab63e18ec89f085388acd61a30612",
+            "sandbox": "demo",
+            "services": [
+              {
+                "authorization_mode": "strip",
+                "name": "",
+                "target_port": 8080
+              },
+              {
+                "authorization_mode": "strip",
+                "name": "term",
+                "target_port": 7681
+              }
+            ],
+            "settings": {
+              "settings": {
+                "agent_policy_proposals_enabled": {
+                  "scope": "global",
+                  "value": "false"
+                },
+                "proposal_approval_mode": {
+                  "scope": "global",
+                  "value": "manual"
+                }
+              }
+            },
+            "supervisor_container_id": "b9bad62112e78630b527c61729ddc2b498835ab5ab0804c2f3f35dc10ecc4328",
+            "supervisor_image_id": "sha256:b6bc669829202baca7b50dbaa6c179e4d6422b2d920bbc21e25bf8d78d29e80d",
+            "workload": {
+              "cap_add": [],
+              "cap_drop": [
+                "ALL"
+              ],
+              "cgroupns_mode": "private",
+              "container_id": "de21981b3c627ca500b50f15748be7725cb237e024fdb694de879281bae5bde4",
+              "device_requests": [],
+              "devices": [],
+              "image_id": "sha256:ab3f61763900497ddbef2c49efb471f598977f9a9c42d4fbd578ac26de9425f5",
+              "ipc_mode": "private",
+              "mounts": [
+                {
+                  "destination": "/sandbox",
+                  "kind": "volume",
+                  "read_only": false
+                }
+              ],
+              "network_mode": "none",
+              "no_new_privileges": true,
+              "pid_mode": "",
+              "privileged": false,
+              "readonly_rootfs": false,
+              "security_opt": [
+                "apparmor=unconfined",
+                "no-new-privileges:true"
+              ],
+              "userns_mode": "",
+              "uts_mode": ""
+            },
+            "workload_container_id": "de21981b3c627ca500b50f15748be7725cb237e024fdb694de879281bae5bde4",
+            "workspace_root": "/sandbox"
+          },
+          "settings_global": {
+            "scope": "global",
+            "settings": {
+              "agent_policy_proposals_enabled": "false",
+              "proposal_approval_mode": "manual"
+            }
+          }
+        },
+        "digest": "05b49580622649ebb0439484f18b0c5c0f23aac4d02fbf5a207196406ce3a98c"
+      },
+      {
+        "seq": 7,
+        "kind": "CLOSED",
+        "body": {
+          "admin_rpc_without_cert_refused": true,
+          "destroyed": [
+            "provision-cli-home",
+            "provision-client-key",
+            "provision-client-key-file"
+          ],
+          "sandbox": {
+            "admission": {
+              "config_revision": 1,
+              "policy_hash": "sha256:acef70aadc107a18dbeecca258c7fbec8127fe97ad460cce6128f4d89ce0ebfb",
+              "policy_version": 1,
+              "provider_env_revision": 0,
+              "state": "accepted"
+            },
+            "effective_policy_sha256": "e3ea6e14357d7847b49dbe11f8d8f75ed75ab63e18ec89f085388acd61a30612",
+            "sandbox": "demo",
+            "services_sha256": "ad7558610368c2639b34aff0c1592404d36da291df3e3a2c116b6cf3e75b3578",
+            "settings_sha256": "c0bf0f7f0f28e08ab5c2b01cbe5c8531ae0cf8e5f19b92f769ad707c509f3d89"
+          },
+          "server_cert_as_client_refused": true,
+          "settings_global_sha256": "f8072e979b13ff43c1552a70d73eea15377acabcb032ae72cf64f8e597f2b82b"
+        },
+        "digest": "121c64fd91637520b97180bd7139d4f816de6717e0184fa83cb0fa042f56514b"
+      }
+    ],
+    "rd": "b4e9a4469dc0e85a41d67a7b88d0f2253b8bf1297f3e38a6e563fd32cadcf0e8817893624c417787f3b9169a3c20fde570e85805c62b320658bba0ef4d192b5b",
+    "tpm": {
+      "ak_public_b64": "AAEACwAFAHIAAAAQABQACwgAAAAAAAEA2uEuTYKrFbGBvLt3tbvNIDr4s9ieUhVpJfeU/n9570x1xtZMenwVFBv0nuzlKt2nIcCRcc2HDd+8jvyry7eW0lBOaEsM8D1QPlU5vOfE/RytQrp6IckBV5M7/FVOFtRUVA2zpd1xgMT8S9wG4SaEZJ2Tg4jcirfUkCPaIYdtn4kRV3yRctzMiBYDJkKmEYSaixfSPNsASpBDBIGAgMAFRKCpK7LlMFcQ+UQSTJ3VGEfwWxUvA2OH37eBvz4BikFNDo2FJSjKkJbP5bAp0gyMrv6wqL3/Tqf8/FbDq7WKSMQ/3wS/ivbznoZ+B+0kUSV0SJEn3V1ShnGiBRh1f3gSyQ==",
+      "ak_cert_der_b64": "MIID2zCCAsOgAwIBAgIBAzANBgkqhkiG9w0BAQsFADBYMR8wHQYDVQQKDBZ2b3BlbnNoZWxsIHRlc3QgR29vZ2xlMRUwEwYDVQQLDAxHb29nbGUgQ2xvdWQxHjAcBgNVBAMMFUVLL0FLIENBIEludGVybWVkaWF0ZTAeFw0yMDAxMDEwMDAwMDBaFw00OTEyMzEwMDAwMDBaMG4xFjAUBgNVBAcMDXVzLWNlbnRyYWwxLWExHjAcBgNVBAoMFUdvb2dsZSBDb21wdXRlIEVuZ2luZTEZMBcGA1UECwwQdm9zLXRlc3QtcHJvamVjdDEZMBcGA1UEAwwQNDI0MjQyNDI0MjQyNDI0MjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANrhLk2CqxWxgby7d7W7zSA6+LPYnlIVaSX3lP5/ee9MdcbWTHp8FRQb9J7s5SrdpyHAkXHNhw3fvI78q8u3ltJQTmhLDPA9UD5VObznxP0crUK6eiHJAVeTO/xVThbUVFQNs6XdcYDE/EvcBuEmhGSdk4OI3Iq31JAj2iGHbZ+JEVd8kXLczIgWAyZCphGEmosX0jzbAEqQQwSBgIDABUSgqSuy5TBXEPlEEkyd1RhH8FsVLwNjh9+3gb8+AYpBTQ6NhSUoypCWz+WwKdIMjK7+sKi9/06n/PxWw6u1ikjEP98Ev4r2856GfgftJFEldEiRJ91dUoZxogUYdX94EskCAwEAAaOBmTCBljAOBgNVHQ8BAf8EBAMCB4AwDAYDVR0TAQH/BAIwADB2BgorBgEEAdZ5AgEVBGgwZgwNdXMtY2VudHJhbDEtYQIFHL6ZGhQMEHZvcy10ZXN0LXByb2plY3QCBw8Sdl30ybIMEXZvcy10ZXN0LWluc3RhbmNloCAwHqADAgEAoQMBAf+iAwEB/6MDAQEApAMBAQClAwEBADANBgkqhkiG9w0BAQsFAAOCAQEAmL3biUpKFQZ7bSHbozd0lNR1mwohH4SBnbO6Og4ePbOHG/7epEGBB66PAJhRJdA+u7Ws/NvcWObEMN107UpLSpBanK7oUgdks9VvjoqOs759YOkb4rWT4xxKUb08HHk41Rpi/mOP3xkuytSUnyaGGVJZPLS0bpRQU2+mDWvUhzRZmRMuTsjXnre15E6LsSTHKZ3MF7uQXaTVKK8IqVFXGG7STz8NWzAJAaFwOUiE43/QkvlHM90Pmq5cdPwSCQ4KZW7TaV69IJgOHBveSjGn2j/c1ikxwl0dznu86PnGR08A88hTCEjefvvU2pwLaw7KeCwEvq9IZMndcc3czhZveQ==",
+      "quote_attest_b64": "/1RDR4AYACIAC5ZKcZF9u+Aj8KOcuF/KhcP0rbo95AzrzZu+fLFNvSvpACAFFrWKB7Y4SOY6NtR2wDaNk1WvFclzVd1bS9YsnEomLAAAAAAHW80VAAAAAQAAAAABICMFMAAYABYAAAABAAsDlTkAACBVSEf026Ki75/rDLrQFD7M8ZNlKaen/1CdFZv0FcVj0A==",
+      "quote_signature_b64": "ABQACwEArjRn6X/gM3vwz9/R5y0smNNcotiyQQkfy7GXXmi4MM6aiPEs1eRKVyEIrvGSfyW0TNr794umQhcWtClVfgX6lNL1ojtxxVyFhKT2MW7OLzY3OLHiDojljldk0zKk8DAZlWYjbv+jopN6J8dmJz0nS39cB1RoCDrtxaC+ZNRY1zINTGy5Y1bF3OB7kBTCSrN24JFb+zpqV/nCccGB2fwduD/WnJctCGnwZYLExoKyy7P+S62GMfQkJk4IwHn9I2EWaqLsA7g2z6H3tGG3gwO2WTSSUMIBm4bhXLtzfTQV+f++1mqfoB69TuAh0+NWjMPwTTJH3R3OBKYRQa2IQMvtgA==",
+      "pcr_bank": "sha256",
+      "pcrs": {
+        "0": "7b1ef633ed5a6bb642e549730941278249ad7a58f3a4dbb7257da0e70098f771",
+        "2": "96a5cf897a8a73dbf9b7adfcdd7f9235c139042488297131f29ae3b31d50b95e",
+        "4": "fe253ff61b207f37e09b294ff4d5a481af6d832463bbe270a4288189c64502e9",
+        "7": "f8a4c5889020fa79086c08072821d25f8c108f81822a4aa131c4c722406ec89f",
+        "8": "73993c0576d3d976693e964cc18de7c3c01137b4ec8d43abec377153719bcfd0",
+        "11": "aa5cb03461ea61bdaf11095bb04b8c0fe3e37f9a05b70e3d836cfaae0c1645cb",
+        "12": "5b8dc7cd5076e96adcff1a82d2156cb0a8a3e05e6bcbeae897c8918aefcad08c",
+        "13": "e7e0320148f8218100342e0d2e9775fa40c5060fb4877caf858d12c7b7c408b9"
+      }
+    },
+    "snp": {
+      "report_b64": "BQAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAEAAAAAAAd3iUAAAAAAAAAAAAAAAAAAAC06aRGncDoWkHWenuI0PIlO4vxKX8+OKblY/0yytzw6IF4k2JMQXeH87kWmjwg/eVw6FgFxisyBli7oO9NGStbJe3jlVYNykpOJ+iQyuRSIAP9L/LkyIq+EZz7NI36yq0L3sSj1dewGu5NcH5PA5QyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAHd4ZAQEAAAAAAAAAAAAAAAAAAAAAAAAAAABUWbX9G4H5VnP39tspNjd7C3escNOjqY1afga5cRSYfQ+QytjMUTBPafMt0B6GwICpg+XSqgXwrDzNzunRo59tBAAAAAAAHd4AAAAAAAAAAAQAAAAAAB3eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmZsjwlAUvUOU9UFwsPOkugzqH+nQtmH5uLOT7c8RsAvoQx0muAbXpcxKkP40bxSqAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAovyBUsK0xjrW8omiw+fYDhZLCzu6N0qSC1ARfvcb7FrLMpWbd+/X9Bh3gaYRY0SbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "vmpl": 0,
+      "vcek_der_b64": "MIIDmTCCAkigAwIBAgIBAzBGBgkqhkiG9w0BAQowOaAPMA0GCWCGSAFlAwQCAgUAoRwwGgYJKoZIhvcNAQEIMA0GCWCGSAFlAwQCAgUAogMCATCjAwIBATBIMRwwGgYDVQQKDBN2b3BlbnNoZWxsIHRlc3QgQU1EMRQwEgYDVQQLDAtFbmdpbmVlcmluZzESMBAGA1UEAwwJU0VWLU1pbGFuMB4XDTIwMDEwMTAwMDAwMFoXDTQ5MTIzMTAwMDAwMFowRzEcMBoGA1UECgwTdm9wZW5zaGVsbCB0ZXN0IEFNRDEUMBIGA1UECwwLRW5naW5lZXJpbmcxETAPBgNVBAMMCFNFVi1WQ0VLMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEo4vkxb+Eo5xlqq0QvF5zsP/86KuWnA26LRw5jyo7Ps8UON5zhhXArcFWMzgzfB7WhVPLf3lUy8aZ+HxO4eRcsnIIXxp5ymR3llfArPhsAIeKSgdQBHe0BlQ7ET4NN67lo4HKMIHHMBAGCSsGAQQBnHgBAQQDAgEAMBcGCSsGAQQBnHgBAgQKFghNaWxhbi1CMDARBgorBgEEAZx4AQMBBAMCAQQwEQYKKwYBBAGceAEDAgQDAgEAMBEGCisGAQQBnHgBAwMEAwIBHTASBgorBgEEAZx4AQMIBAQCAgDeME0GCSsGAQQBnHgBBARAVFm1/RuB+VZz9/bbKTY3ewt3rHDTo6mNWn4GuXEUmH0PkMrYzFEwT2nzLdAehsCAqYPl0qoF8Kw8zc7p0aOfbTBGBgkqhkiG9w0BAQowOaAPMA0GCWCGSAFlAwQCAgUAoRwwGgYJKoZIhvcNAQEIMA0GCWCGSAFlAwQCAgUAogMCATCjAwIBAQOCAQEASO9BDnmonc8OCuyzBGa+EFZHKYr8inGy3Xd6rm8z1ZqBQf8bzkyipvPC3LitGuhvVqAzJAZLf9TaapLNDtO7lcSJSbCfIneJq0eSX36aVNaoxpRUULBG9dMnO5FMpDNPBPabojr5XcMubKd20KxSagVmwDJRzRhgMs6a5vseAZKDHf5Bq19WIlMn23pJ1NfnQmlN8z3wAcCstnwwEbnXDnqKH9w+121SnXMdDW7nShAbRyvPopylZdZpJnzXQ0paXXD43wAR8LAcKSb4joH3GbEU20fIJMFHD+PNDDGy6XnY1GEO4qLXSz1Wk7+y527iJt/ZmAY5/Sfr3Yc1rKwkEA=="
+    }
+  }
+}

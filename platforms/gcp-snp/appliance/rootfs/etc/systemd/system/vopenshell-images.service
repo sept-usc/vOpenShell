@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Loads the OpenShell supervisor and sandbox runtime images baked into the
+# measured root (/usr/share/vopenshell/images) and checks that Docker reports
+# exactly the image IDs recorded at build time. The gateway never pulls them:
+# the tags are immutable (`:vos1`) and image_pull_policy is `never`.
+# vopenshell-attestd reads the same list (images.tsv) before GENESIS and
+# takes the supervisor image's ID as its pin for classifying supervisor
+# containers in `live`, so the list's format is shared (see
+# scripts/build-image.sh).
+[Unit]
+Description=Load the baked OpenShell runtime images into Docker
+Requires=docker.service
+After=docker.service
+Before=openshell-gateway.service vopenshell-guest-controller.service
+OnFailure=vopenshell-fault@%n.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/vopenshell/load-images.sh /usr/share/vopenshell/images
+
+[Install]
+WantedBy=multi-user.target

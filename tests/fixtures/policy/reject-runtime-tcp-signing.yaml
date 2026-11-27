@@ -1,0 +1,10 @@
+# signing_service on an explicit TCP endpoint: the gateway accepts it, the
+# supervisor refuses it as an L7-only field.
+version: 1
+network_policies:
+  redis:
+    endpoints:
+      - host: redis.example.com
+        port: 6379
+        protocol: tcp
+        signing_service: s3

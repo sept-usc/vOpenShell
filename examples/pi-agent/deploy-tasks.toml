@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The Pi coding agent with its tools on: the same image, policy and provider
+# as deploy.toml, but Pi may read, write and edit files and run bash, and
+# POST /agent/pi-tasks/task runs one of the example's fixed tasks and checks
+# the result itself (README: "Tasks"). Read "What the tools change" in the
+# README before you deploy this: with bash, any process the agent starts
+# can use your OpenRouter credits, and what the agent reads can be sent to
+# OpenRouter. Restricted to the owner, so only the owner can call it. Format 5
+# (crates/cli/src/config.rs).
+#
+#   scripts/build-pi-agent.sh       # writes out/images/pi-agent-vos1.tar
+#   read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY   # not echoed
+#   vopenshell deploy --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --deploy examples/pi-agent/deploy-tasks.toml
+#   unset OPENROUTER_API_KEY
+#   vopenshell call --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --access restricted \
+#       --expect-policy examples/pi-agent/policy.yaml \
+#       -H 'Content-Type: application/json' -d '{"task": "fix-bug"}' \
+#       POST /agent/pi-tasks/task
+
+format = 5
+
+# The boot's one sandbox.
+[agent]
+name = "pi-tasks"
+command = ["/usr/local/bin/node", "/app/server.mjs", "--host", "127.0.0.1", "--port", "8080"]
+# Signed into ADMIT with the rest of the deployment; a caller chooses only
+# a prompt or a task name. The model is a free one that called Pi's tools
+# correctly in every run of our comparison on 2026-10-08 (README: "Model").
+# A run (a task: its retry and check included) ends after 240 s, within
+# the 300 s that `vopenshell call` waits for an answer by default, and once
+# its model calls used 200000 tokens together (a retry gets what the first
+# attempt left).
+env = { PI_AGENT_SANDBOX = "pi-tasks", PI_AGENT_PROVIDER = "openrouter", PI_AGENT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free", PI_AGENT_THINKING = "off", PI_AGENT_TOOLS = "read,write,edit,bash", PI_AGENT_TASKS = "compute,fix-bug,egress-probe,write-outside", PI_AGENT_TIMEOUT_MS = "240000", PI_AGENT_MAX_TOKENS = "200000", PI_AGENT_MAX_RUNS = "2" }
+
+[agent.image]
+tar = "../../out/images/pi-agent-vos1.tar"
+
+# Outer layer: vOpenShell's policy, signed into ADMIT.
+[policy]
+access = "restricted"
+# Restricted to the owner: the only caller is the key that signs this
+# deployment ("owner").
+callers = ["owner"]
+
+[[policy.routes]]
+name = ""
+port = 8080
+
+[[policy.providers]]
+name = "openrouter"
+type = "openrouter"
+credentials = { OPENROUTER_API_KEY = "env:OPENROUTER_API_KEY" }
+
+# Inner layer: the OpenShell sandbox policy, signed verbatim and enforced by
+# OpenShell.
+[policy.openshell]
+file = "policy.yaml"

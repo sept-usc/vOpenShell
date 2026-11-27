@@ -1,0 +1,12 @@
+# No rule name (it defaults to the key), a one-element `ports` list (rendered
+# as `port`), no filesystem, landlock or process section.
+version: 1
+network_policies:
+  pypi:
+    endpoints:
+      - host: pypi.org
+        ports: [443]
+        protocol: rest
+        access: read-only
+    binaries:
+      - path: /usr/bin/pip

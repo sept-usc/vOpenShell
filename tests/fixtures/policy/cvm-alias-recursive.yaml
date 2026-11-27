@@ -1,0 +1,9 @@
+# A recursive wildcard over one alias's domain.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - host: "**.openshell.internal"
+        port: 17670
+    binaries:
+      - path: /usr/bin/curl

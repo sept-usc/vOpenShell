@@ -1,0 +1,9 @@
+# Brace alternatives as a whole label.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - host: "*.{openshell,docker}.internal"
+        port: 17670
+    binaries:
+      - path: /usr/bin/curl

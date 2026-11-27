@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# OnFailure= target of every critical unit (design section 10.3): appends a
+# FAULT ledger event naming the failed unit (%i), then powers the VM off.
+# FAULT is terminal; attestd accepts nothing after it.
+#
+# Units with OnFailure=vopenshell-fault@%n.service: nftables.service (drop-in
+# nftables.service.d/10-vopenshell.conf), var-lib-docker.mount,
+# vopenshell-storage-check.service, containerd.service, docker.service,
+# vopenshell-images.service, vopenshell-attestd.service,
+# vopenshell-guest-endpoint.service, vopenshell-guest-controller.service and
+# openshell-gateway.service.
+#
+# The FAULT can be appended only while attestd serves its socket. If attestd
+# itself failed, or the failure came before attestd started (nftables, the
+# /var/lib/docker mount and vopenshell-storage-check always run before it;
+# containerd and docker usually do), nothing is appended and fault.sh logs
+# "not recorded"; the VM still powers off.
+[Unit]
+Description=vopenshell FAULT for %i (record and power off)
+DefaultDependencies=no
+After=sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/vopenshell/fault.sh %i

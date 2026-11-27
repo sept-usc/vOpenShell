@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vopenshell-guest"
+description = "vopenshell in-CVM services: attested HTTPS endpoint and deployment controller"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vopenshell-guest"
+path = "src/main.rs"
+
+[dependencies]
+vopenshell-protocol.workspace = true
+# Pure policy rules, run before ADMIT (no I/O).
+vopenshell-policy-check.workspace = true
+tokio.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+http.workspace = true
+bytes.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+rcgen.workspace = true
+# Endpoint socket options; FAULT and per-call cancellation.
+socket2.workspace = true
+tokio-util.workspace = true
+ed25519-dalek.workspace = true
+base64.workspace = true
+hex.workspace = true
+sha2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Provider profile files, read as upstream's import reads them.
+serde_yml.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap.workspace = true
+# `process`: PR_SET_DUMPABLE; `mman`: mlockall; `signal`: SIGTERM to a spawned
+# gateway.
+nix = { workspace = true, features = ["process", "mman", "signal"] }
+rand.workspace = true
+zeroize.workspace = true
+subtle.workspace = true
+
+[dev-dependencies]
+# HTTP/2 client for the ignored real-gateway test that keeps an admin
+# connection open across the provisioning certificate's notAfter (tests
+# only; the binary does not use it).
+hyper = { workspace = true, features = ["http2"] }
+
+[lints]
+workspace = true

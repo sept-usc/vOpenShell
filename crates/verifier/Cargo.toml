@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vopenshell-verifier"
+description = "Pure vopenshell appraisal: SNP, TDX, vTPM, GCE AK chain, ledger, OpenShell read-back, claim tree"
+version.workspace = true
+edition.workspace = true
+# tpm2-protocol 1.2 requires Rust 1.95.
+rust-version = "1.95"
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Exposes `test_support` (deterministic mock/test-PKI signers for synthetic
+# evidence) to other crates, for example attestd's mock platform and tests.
+# It adds no verification path.
+mock-signer = []
+
+# Pure Rust only (no C dependencies, no I/O); must also build for wasm32 later.
+[dependencies]
+vopenshell-protocol.workspace = true
+# The policy model and checks shared with the client and the guest (pure
+# Rust; it uses upstream's authored policy parser, vendored unmodified).
+vopenshell-policy-check.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+hex.workspace = true
+base64.workspace = true
+sha2.workspace = true
+sev = { workspace = true, features = ["snp", "crypto_nossl"] }
+tpm2-protocol.workspace = true
+x509-cert.workspace = true
+der.workspace = true
+spki.workspace = true
+const-oid.workspace = true
+rsa.workspace = true
+p256.workspace = true
+p384.workspace = true
+ecdsa.workspace = true
+signature.workspace = true
+ed25519-dalek.workspace = true
+subtle.workspace = true
+
+[lints]
+workspace = true

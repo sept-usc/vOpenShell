@@ -1,0 +1,15 @@
+# An MCP endpoint: outside the subset the verifier compares (its conversion
+# materializes and reorders MCP options).
+version: 1
+network_policies:
+  tools:
+    endpoints:
+      - host: mcp.example.com
+        port: 443
+        protocol: mcp
+        enforcement: enforce
+        rules:
+          - allow:
+              tool: search
+    binaries:
+      - path: /usr/bin/agent

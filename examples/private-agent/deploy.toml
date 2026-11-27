@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Restricted to the owner: an agent for its owner. Every
+# /agent/demo-private/ call must carry the owner's signature. The boot's
+# access mode is fixed when the VM starts (instance metadata `vopenshell-access`) and must equal `access`
+# below. Format 5 (crates/cli/src/config.rs); paths are relative to this
+# file. A boot takes this one deployment; another needs a reboot.
+#
+#   scripts/build-demo-agent.sh     # writes out/images/demo-agent-vos1.tar
+#   vopenshell deploy --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --deploy examples/private-agent/deploy.toml
+
+format = 5
+
+# The boot's one sandbox.
+[agent]
+name = "demo-private"
+command = ["/usr/local/bin/python3", "/app/server.py", "--host", "127.0.0.1", "--port", "8080"]
+env = { DEMO_GREETING = "hello from a private vopenshell agent" }
+
+[agent.image]
+tar = "../../out/images/demo-agent-vos1.tar"
+
+# Outer layer: vOpenShell's policy, signed into ADMIT.
+[policy]
+access = "restricted"
+# Restricted to the owner: the only caller is the key that signs this
+# deployment ("owner").
+callers = ["owner"]
+
+[[policy.routes]]
+name = ""
+port = 8080
+
+# Optional provider: the credential is read from the owner's environment at
+# deploy time, sent only over the attested channel, and stored only in
+# OpenShell. Uncomment this table to try it (needs GITHUB_TOKEN in the
+# environment).
+#
+# [[policy.providers]]
+# name = "gh"
+# type = "github"
+# credentials = { GITHUB_TOKEN = "env:GITHUB_TOKEN" }
+
+# Inner layer: the OpenShell sandbox policy, signed verbatim and enforced by
+# OpenShell.
+[policy.openshell]
+file = "policy.yaml"

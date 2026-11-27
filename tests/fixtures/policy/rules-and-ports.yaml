@@ -1,0 +1,43 @@
+# L7 allow and deny rules with query matchers, several ports, a raw TCP
+# endpoint with `tls: skip`, explicit sections throughout.
+version: 1
+filesystem_policy:
+  include_workdir: false
+  read_only: [/usr, /etc]
+  read_write: [/work]
+landlock:
+  compatibility: best_effort
+process:
+  run_as_user: "1000"
+  run_as_group: "1000"
+network_policies:
+  api:
+    name: example-api
+    endpoints:
+      - host: api.example.com
+        ports: [443, 8443]
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: GET
+              path: "/v1/**"
+              query:
+                repo: "NVIDIA/*"
+                tag:
+                  any: ["a*", "b*"]
+          - allow:
+              method: POST
+              path: /v1/items
+        deny_rules:
+          - method: DELETE
+            path: "/**"
+    binaries:
+      - path: /usr/bin/curl
+  database:
+    endpoints:
+      - host: db.example.com
+        port: 5432
+        tls: skip
+    binaries:
+      - path: /usr/bin/psql

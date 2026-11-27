@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Docker and containerd state on a dedicated 4 GiB tmpfs (design section
+# 10.6). containerd's root is /var/lib/docker/containerd, so the image store
+# (content and snapshots) is bounded by this mount too. Nothing is ever
+# written to disk: /var is itself a tmpfs (systemd.volatile=state).
+#
+# The boot's one image must fit it: an uncompressed `docker save` tar takes
+# about twice its size here. An image that does not fit fails after ADMIT, a
+# FAULT. The protocol caps the image at 1 GiB (MAX_IMAGE_BYTES,
+# crates/protocol/src/deploy.rs): an upload's tar, and for a pull the
+# manifest, config and layer sizes the registry declares and the OCI layout
+# tar the endpoint streams.
+# Before `docker load`, the controller stages the tar (at most 1 GiB) in
+# /run/vopenshell/upload on the /run tmpfs (systemd's default size, 20% of
+# RAM: about 3.2 GiB on n2d-standard-4 and c3-standard-4). Change the sizes
+# and the constants together.
+#
+# containerd and docker pull this mount in with RequiresMountsFor=. If it
+# fails, their start jobs end with result "dependency" and never enter the
+# failed state, so the mount needs its own OnFailure= to power off. It
+# mounts early in boot (before local-fs.target), before attestd serves its
+# socket, so that FAULT is not appended to the ledger
+# (vopenshell-fault@.service).
+[Unit]
+Description=tmpfs for Docker and containerd state (4 GiB)
+Before=containerd.service docker.service
+OnFailure=vopenshell-fault@%n.service
+
+[Mount]
+What=tmpfs
+Where=/var/lib/docker
+Type=tmpfs
+Options=mode=0710,size=4G,nosuid,nodev

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# `debug` variant only: once the controller has written the gateway's
+# configuration, report the TCB units' OOM protection on the console
+# (vopenshell-debug-units.service), for tests/gcp/run.sh --variant debug.
+[Unit]
+Description=vopenshell debug: report the TCB units once the gateway is configured
+
+[Path]
+PathExists=/run/vopenshell/gateway.ready
+
+[Install]
+WantedBy=multi-user.target

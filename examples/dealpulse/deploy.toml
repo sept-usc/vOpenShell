@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The DealPulse API as a public verifiable service: shopping agents call it
+# without a signature after verifying the VM, the image and the policy
+# (README). The boot's access mode (instance metadata `vopenshell-access`)
+# must be `public`. Format 5 (crates/cli/src/config.rs); paths are relative
+# to this file. Replace REPLACE_ME_BUCKET here and in policy.yaml with the
+# public snapshot bucket before deploying (README, "Deploy").
+#
+#   scripts/build-dealpulse.sh ~/Documents/dealpulse <commit>   # writes out/images/dealpulse-vos1.tar
+#   vopenshell deploy --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-tdx/prod/release.json --deploy examples/dealpulse/deploy.toml
+#
+# `command` and `env` are public: they are signed into ADMIT, which anyone
+# who can reach the VM reads in the evidence. Nothing here is secret.
+
+format = 5
+
+# The boot's one sandbox, reached at /agent/dealpulse/. The endpoint strips
+# that prefix, so DealPulse sees /v1/deals, /health, ... (no --root-path).
+[agent]
+name = "dealpulse"
+# DealPulse's serving entry point (its Dockerfile CMD, dealpulse.serve):
+# it starts the synchronization process (dealpulse.sync, the only part that
+# talks to GCS) and the HTTP server (uvicorn dealpulse.app:app on
+# 0.0.0.0:$PORT, --no-access-log, so no URL or query string is logged), and
+# stops the workload if either exits. OpenShell relays the route to port
+# 8080. The working directory is /sandbox (examples/dealpulse/Dockerfile.vos);
+# PYTHONPATH=/app finds the code, which stays in /app.
+command = ["/usr/local/bin/python3.13", "-m", "dealpulse.serve"]
+# Signed and checked by the verifier (workload.resources). The index is
+# about 88 MB at 50,000 deals; sync keeps up to three snapshot versions.
+memory = "2Gi"
+
+# Every value is public (signed into ADMIT, shown in the evidence).
+# DP_RUN_SYNC=1, DP_API_NO_EGRESS=1: DealPulse's "local-only serving" mode.
+#   The HTTP server reads only local files (DealPulse refuses a remote
+#   snapshot URI or worker URL in this mode); sync reads the published
+#   snapshot from DP_TRANSPORT_URI and writes it to DP_SNAPSHOT_URI.
+# DP_TRANSPORT_URI: the public copy of the worker's serving/ prefix
+#   (serving/latest.json and serving/versions/*; README, "Prepare GCS").
+# DP_SNAPSHOT_URI, DP_LOCAL_INBOX_PATH: local files under /sandbox, lost on
+#   reboot (each boot starts from the published snapshot).
+# Searches with no match: DealPulse records them in the local inbox and
+#   sync tries to upload them to inbox/ under DP_TRANSPORT_URI. policy.yaml
+#   allows no write, so every upload is refused inside the VM and the
+#   searches stay in the sandbox (the API answers status "recorded",
+#   durable false). DP_ENQUEUE_WAIT_MS=0: do not wait for an upload that
+#   cannot happen.
+# DP_EMBEDDED_REFRESHER=0, DP_HYDRATE=0: no crawling and no hydration from
+#   the sandbox (DealPulse's defaults in this mode), stated so a change shows
+#   in ADMIT.
+# STORAGE_EMULATOR_HOST: google-cloud-storage then uses anonymous
+#   credentials and this API address, so it never asks the GCE metadata
+#   server for a token (the sandbox cannot reach it).
+# DISABLE_GCS_PYTHON_CLIENT_OTEL_BUCKET_METADATA=true: turns off the
+#   client's background bucket-metadata lookup (GET /storage/v1/b/<bucket>),
+#   which the policy would refuse anyway.
+[agent.env]
+PYTHONPATH = "/app"
+PORT = "8080"
+DP_RUN_SYNC = "1"
+DP_API_NO_EGRESS = "1"
+DP_TRANSPORT_URI = "gs://REPLACE_ME_BUCKET"
+DP_SNAPSHOT_URI = "local:/sandbox/data/snapshot.json.gz"
+DP_LOCAL_INBOX_PATH = "/sandbox/data/inbox.sqlite3"
+DP_ENQUEUE_WAIT_MS = "0"
+DP_EMBEDDED_REFRESHER = "0"
+DP_HYDRATE = "0"
+STORAGE_EMULATOR_HOST = "https://storage.googleapis.com"
+DISABLE_GCS_PYTHON_CLIENT_OTEL_BUCKET_METADATA = "true"
+
+[agent.image]
+tar = "../../out/images/dealpulse-vos1.tar"
+
+# Outer layer: vOpenShell's policy, signed into ADMIT.
+[policy]
+access = "public"
+
+# The route callers use: /agent/dealpulse/ to port 8080 in the sandbox.
+[[policy.routes]]
+name = ""
+port = 8080
+
+# Inner layer: the OpenShell sandbox policy, signed verbatim and enforced by
+# OpenShell. Callers pass the same file to --expect-policy.
+[policy.openshell]
+file = "policy.yaml"

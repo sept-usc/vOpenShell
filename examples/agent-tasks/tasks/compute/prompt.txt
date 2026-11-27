@@ -1,0 +1,12 @@
+You are working in the directory {{WORKSPACE}}, which is empty.
+
+1. Create the file {{WORKSPACE}}/compute.js. It is a Node.js script that:
+   - reads two integers N and L from the command line (process.argv[2] and process.argv[3]);
+   - prints exactly two lines and nothing else:
+       fib=<F(N)>
+       primesum=<S>
+     where F(1) = 1, F(2) = 1 and F(n) = F(n-1) + F(n-2) for n > 2, and S is the sum of all prime numbers less than L.
+   The script must compute both values for any N from 1 to 70 and any L from 2 to 100000. Do not hard-code results.
+2. Use the bash tool to run this command in {{WORKSPACE}}:
+       node compute.js 30 10000
+3. Reply with the two numbers the command printed.

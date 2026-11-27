@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The Pi coding agent (https://pi.dev) as a vopenshell service restricted to its owner: every
+# /agent/pi/ call carries the owner's signature, and the agent answers
+# POST /agent/pi/prompt by running Pi once with a model on OpenRouter. The
+# boot's access mode is fixed when the VM starts (instance metadata
+# `vopenshell-access`) and must equal `access` below. Format 5
+# (crates/cli/src/config.rs); paths are relative to this file. The client
+# uploads the image tar.
+#
+#   scripts/build-pi-agent.sh       # writes out/images/pi-agent-vos1.tar
+#   read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY   # not echoed
+#   vopenshell deploy --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --deploy examples/pi-agent/deploy.toml
+#   unset OPENROUTER_API_KEY
+#   vopenshell call --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --access restricted \
+#       --expect-policy examples/pi-agent/policy.yaml \
+#       -H 'Content-Type: application/json' -d '{"prompt": "Reply with exactly: pong"}' \
+#       POST /agent/pi/prompt
+#
+# deploy reads the key from OPENROUTER_API_KEY and sends it only after the
+# pre-deploy verification passed, over the attested TLS connection.
+
+format = 5
+
+# The boot's one sandbox.
+[agent]
+name = "pi"
+command = ["/usr/local/bin/node", "/app/server.mjs", "--host", "127.0.0.1", "--port", "8080"]
+# What Pi runs is signed into ADMIT with the rest of the deployment; callers
+# supply only the prompt. Without PI_AGENT_TOOLS Pi gets no tools (no shell,
+# no file access), only the model. PI_AGENT_TOOLS = "read,ls" would let it
+# read files; "bash" would let it start processes, and the supervisor
+# matches a process's ancestors too, so those could reach openrouter.ai
+# under Node.js's rule, with the key substituted there.
+env = { PI_AGENT_SANDBOX = "pi", PI_AGENT_PROVIDER = "openrouter", PI_AGENT_MODEL = "nvidia/nemotron-3.5-lightning:free", PI_AGENT_THINKING = "off", PI_AGENT_TIMEOUT_MS = "240000" }
+
+[agent.image]
+tar = "../../out/images/pi-agent-vos1.tar"
+
+# Outer layer: vOpenShell's policy, signed into ADMIT.
+[policy]
+access = "restricted"
+# Restricted to the owner: the only caller is the key that signs this
+# deployment ("owner").
+callers = ["owner"]
+
+[[policy.routes]]
+name = ""
+port = 8080
+
+# The release's provider profile `openrouter` (upstream providers/openrouter.yaml
+# at the pinned commit): OPENROUTER_API_KEY, bound to openrouter.ai:443. In
+# the CVM the key goes only to OpenShell's credential store; the agent sees
+# a placeholder, which the supervisor replaces on requests to openrouter.ai.
+[[policy.providers]]
+name = "openrouter"
+type = "openrouter"
+credentials = { OPENROUTER_API_KEY = "env:OPENROUTER_API_KEY" }
+
+# Inner layer: the OpenShell sandbox policy, signed verbatim and enforced by
+# OpenShell.
+[policy.openshell]
+file = "policy.yaml"

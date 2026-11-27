@@ -1,0 +1,18 @@
+# A GraphQL endpoint with an operation rule and a body limit.
+version: 1
+network_policies:
+  github_graphql:
+    name: github-graphql
+    endpoints:
+      - host: api.github.com
+        port: 443
+        path: /graphql
+        protocol: graphql
+        enforcement: enforce
+        graphql_max_body_bytes: 65536
+        rules:
+          - allow:
+              operation_type: query
+              fields: [viewer]
+    binaries:
+      - path: /usr/bin/gh

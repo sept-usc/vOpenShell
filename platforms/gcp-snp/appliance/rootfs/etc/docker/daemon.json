@@ -1,0 +1,21 @@
+{
+  "data-root": "/var/lib/docker",
+  "exec-root": "/run/docker",
+  "containerd": "/run/containerd/containerd.sock",
+  "features": {
+    "containerd-snapshotter": true
+  },
+  "storage-driver": "overlayfs",
+  "log-driver": "local",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  },
+  "live-restore": false,
+  "group": "root",
+  "iptables": false,
+  "ip6tables": false,
+  "ip-forward": false,
+  "userland-proxy": false,
+  "no-new-privileges": true
+}

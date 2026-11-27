@@ -1,0 +1,7 @@
+You are working in the directory {{WORKSPACE}}, which holds a small Node.js project. One of its tests fails.
+
+1. Use the bash tool to run this command in {{WORKSPACE}}:
+       node --test
+2. Find the bug in src/stats.js and fix it there. Do not change, add or delete any file under test/.
+3. Run node --test again and make sure that every test passes.
+4. Reply with one sentence that describes the bug.

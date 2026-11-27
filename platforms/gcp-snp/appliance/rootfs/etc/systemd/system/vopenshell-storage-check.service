@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Checks before attestd starts that the boot keeps nothing on storage the
+# host controls: no swap is active, / is the dm-verity root, and no other
+# block device is mounted. The measured command line turns partition
+# discovery and swap off (systemd.gpt_auto=0, rd.systemd.gpt_auto=0,
+# systemd.swap=no), so this only catches what got through anyway. On a
+# failure attestd never starts (it Requires= this unit), so the failure is
+# not recorded in the ledger (vopenshell-fault@ logs "not recorded"), and
+# the VM powers off.
+[Unit]
+Description=vopenshell storage check (no swap, no block device but the verity root)
+After=local-fs.target swap.target
+Before=vopenshell-attestd.service
+OnFailure=vopenshell-fault@%n.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/vopenshell/storage-check.sh

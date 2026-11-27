@@ -1,0 +1,13 @@
+# A WebSocket rule mixing transport (method) and GraphQL (operation_type)
+# selectors: accepted by the gateway, refused by the supervisor.
+version: 1
+network_policies:
+  ws:
+    endpoints:
+      - host: api.example.com
+        port: 443
+        protocol: websocket
+        rules:
+          - allow:
+              method: GET
+              operation_type: query

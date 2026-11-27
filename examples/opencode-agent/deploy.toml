@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The opencode coding agent (https://opencode.ai) as a vopenshell service
+# restricted to the owner, with its tools on: every /agent/opencode/ call carries the owner's
+# signature; POST /agent/opencode/prompt runs opencode once with a model on
+# OpenRouter, and POST /agent/opencode/task runs one of the example's fixed
+# tasks and checks the result itself (README: "Tasks"). Read "What the tools
+# change" in the README before you deploy this. The boot's access mode is
+# fixed when the VM starts (instance metadata `vopenshell-access`) and must
+# equal `access` below. Format 5 (crates/cli/src/config.rs); paths are
+# relative to this file.
+#
+#   scripts/build-opencode-agent.sh   # writes out/images/opencode-agent-vos1.tar
+#   read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY   # not echoed
+#   vopenshell deploy --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --deploy examples/opencode-agent/deploy.toml
+#   unset OPENROUTER_API_KEY
+#   vopenshell call --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json --access restricted \
+#       --expect-policy examples/opencode-agent/policy.yaml \
+#       -H 'Content-Type: application/json' -d '{"task": "fix-bug"}' \
+#       POST /agent/opencode/task
+#
+# deploy reads the key from OPENROUTER_API_KEY and sends it only after the
+# pre-deploy verification passed, over the attested TLS connection.
+
+format = 5
+
+# The boot's one sandbox.
+[agent]
+name = "opencode"
+command = ["/usr/local/bin/node", "/app/server.mjs", "--host", "127.0.0.1", "--port", "8080"]
+# Signed into ADMIT with the rest of the deployment; a caller chooses only a
+# prompt or a task name. The model is the free one the pi-agent example's
+# task deployment uses; it called opencode's tools correctly in each of our
+# runs on 2026-10-08 (README: "Model"). opencode may read, write and edit
+# files and run bash. A run (a task: its retry and check included) ends
+# after 110 s, within the 300 s that `vopenshell call` waits for an answer
+# by default, once its model calls used 200000 tokens together, or after
+# its 30th step (model call) if the model still asks for tools; a retry
+# gets what the first attempt left. One run at a time: a run of opencode
+# took up to about 670 MiB of memory.
+env = { OPENCODE_AGENT_SANDBOX = "opencode", OPENCODE_AGENT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free", OPENCODE_AGENT_TOOLS = "read,write,edit,bash", OPENCODE_AGENT_TASKS = "compute,fix-bug,egress-probe,write-outside", OPENCODE_AGENT_TIMEOUT_MS = "110000", OPENCODE_AGENT_MAX_TOKENS = "200000", OPENCODE_AGENT_MAX_STEPS = "30", OPENCODE_AGENT_MAX_RUNS = "1" }
+
+[agent.image]
+tar = "../../out/images/opencode-agent-vos1.tar"
+
+# Outer layer: vOpenShell's policy, signed into ADMIT.
+[policy]
+access = "restricted"
+# Restricted to the owner: the only caller is the key that signs this
+# deployment ("owner").
+callers = ["owner"]
+
+[[policy.routes]]
+name = ""
+port = 8080
+
+# The release's provider profile `openrouter` (upstream providers/openrouter.yaml
+# at the pinned commit): OPENROUTER_API_KEY, bound to openrouter.ai:443, and a
+# network rule for /usr/local/bin/opencode, the only egress this sandbox has.
+# In the CVM the key goes only to OpenShell's credential store; the agent
+# sees a placeholder, which the supervisor replaces on requests to
+# openrouter.ai.
+[[policy.providers]]
+name = "openrouter"
+type = "openrouter"
+credentials = { OPENROUTER_API_KEY = "env:OPENROUTER_API_KEY" }
+
+# Inner layer: the OpenShell sandbox policy, signed verbatim and enforced by
+# OpenShell.
+[policy.openshell]
+file = "policy.yaml"

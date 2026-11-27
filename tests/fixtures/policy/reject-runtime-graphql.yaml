@@ -1,0 +1,16 @@
+# A GraphQL persisted query without fields: the gateway accepts it, the
+# supervisor's policy load refuses an empty field list.
+version: 1
+network_policies:
+  gql:
+    endpoints:
+      - host: api.example.com
+        port: 443
+        protocol: graphql
+        persisted_queries: allow_registered
+        graphql_persisted_queries:
+          abc123:
+            operation_type: query
+        rules:
+          - allow:
+              operation_type: query

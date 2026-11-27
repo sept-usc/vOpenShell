@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Restricted access for a team: one sandbox, callable by exactly the listed
+# callers (here the owner and two teammates). The boot's access mode is fixed when the VM starts (instance
+# metadata `vopenshell-access`) and must equal `access` below. Format 5
+# (crates/cli/src/config.rs); paths are relative to this file. A boot takes
+# this one deployment, so its callers are fixed until the VM reboots.
+#
+#   scripts/build-demo-agent.sh     # writes out/images/demo-agent-vos1.tar
+#   vopenshell deploy --endpoint HOST:443 --owner-key ~/.vopenshell/owner.key \
+#       --manifest out/gcp-snp/prod/release.json \
+#       --deploy examples/allowlist-team/deploy.toml
+
+format = 5
+
+# The boot's one sandbox.
+[agent]
+name = "research"
+command = ["/usr/local/bin/python3", "/app/server.py", "--host", "127.0.0.1", "--port", "8080"]
+env = { DEMO_GREETING = "hello from the team's research agent" }
+
+[agent.image]
+tar = "../../out/images/demo-agent-vos1.tar"
+
+# Outer layer: vOpenShell's policy, signed into ADMIT.
+[policy]
+access = "restricted"
+# Everyone who may call: "owner" (the key that signs this deployment; leave
+# it out and the owner cannot call), a file holding the base64 key (here
+# alice.pub and bob.pub, the `.key.pub` files that `vopenshell keygen --out
+# NAME.key` wrote, saved next to this file), or the base64 key itself.
+# Callers become effective when the deployment closes and stay effective
+# until the VM reboots.
+callers = ["owner", "alice.pub", "bob.pub"]
+
+[[policy.routes]]
+name = ""
+port = 8080
+
+# Inner layer: the OpenShell sandbox policy, signed verbatim and enforced by
+# OpenShell. The agent may only read GitHub's REST API, whatever the callers
+# send it.
+[policy.openshell]
+file = "policy.yaml"

@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# dockerd from the pinned static Docker 29 bundle, configured by
+# /etc/docker/daemon.json (containerd image store, local log driver,
+# live-restore off, no iptables, no IP forwarding, no userland proxy):
+# dockerd installs no packet filter rules, so /etc/nftables.conf is the only
+# firewall and nothing is forwarded or published. The workload uses `none`
+# networking and the supervisor the host network (OpenShell's Docker
+# driver refuses a workload container with any other network). The default
+# bridge (docker0) exists but no container uses it. Docker never pulls:
+# the runtime images are baked into the image and the agent's image is
+# loaded from the tar the controller checked (image_pull_policy = "never").
+# Adapted from moby's contrib/init/systemd/docker.service without socket
+# activation and without ExecReload= (nothing reloads Docker, and the image
+# has no kill binary). Its InvocationID is part of the `live` record bound
+# into every evidence request, and a crash is a FAULT.
+[Unit]
+Description=Docker Application Container Engine
+Documentation=https://docs.docker.com
+After=network.target containerd.service
+Requires=containerd.service
+RequiresMountsFor=/var/lib/docker
+OnFailure=vopenshell-fault@%n.service
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/dockerd --config-file /etc/docker/daemon.json
+TimeoutStartSec=120
+Restart=no
+LimitNOFILE=1048576
+LimitCORE=0
+TasksMax=infinity
+Delegate=yes
+KillMode=process
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+# Query matchers in allow and deny rules: a glob, alternatives, and matchers
+# with no alternatives (`{any: []}` and `{}`), which upstream renders as "".
+version: 1
+network_policies:
+  search:
+    endpoints:
+      - host: search.example.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: GET
+              path: /search
+              query:
+                q: "*"
+                lang: {any: ["en", "de"]}
+                empty_any: {any: []}
+                empty: {}
+        deny_rules:
+          - method: GET
+            path: /search
+            query:
+              debug: {any: []}
+    binaries:
+      - path: /usr/bin/curl

@@ -1,0 +1,5 @@
+# The process identity must be `sandbox` or a non-root numeric ID.
+version: 1
+process:
+  run_as_user: "0"
+  run_as_group: root

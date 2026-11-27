@@ -1,0 +1,15 @@
+{
+  "autoupdate": false,
+  "share": "disabled",
+  "snapshot": false,
+  "lsp": false,
+  "formatter": false,
+  "enabled_providers": ["openrouter"],
+  "compaction": { "auto": false },
+  "agent": {
+    "build": { "steps": 30 },
+    "title": { "disable": true },
+    "summary": { "disable": true }
+  },
+  "permission": { "*": "deny" }
+}

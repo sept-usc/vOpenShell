@@ -1,0 +1,6 @@
+# Filesystem paths must be absolute without `..`, and `/` is never writable.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only: [usr, /etc/../root]
+  read_write: [/]

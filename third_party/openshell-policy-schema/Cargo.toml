@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Vendored, unmodified copy of upstream OpenShell's `openshell-policy-schema`
+# crate (src/lib.rs only) at the pinned commit. See README.md for the source,
+# the file hash and how to check it. This manifest is vopenshell's own: it
+# replaces upstream's workspace inheritance with the same dependency
+# versions, without miette's `fancy` terminal renderer.
+
+[package]
+name = "openshell-policy-schema"
+description = "Canonical authored policy schema for OpenShell (vendored from upstream at the pinned commit)"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.94"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+miette = "7.6.0"
+serde.workspace = true
+serde_json.workspace = true
+# Upstream renames noyalib to serde_yml (workspace Cargo.toml at the pinned
+# commit); the vendored source uses that name.
+serde_yml = { package = "noyalib", version = "0.0.28", default-features = false, features = ["std", "compat-serde-yaml"] }
+thiserror.workspace = true
+
+# Upstream code under upstream's lint configuration; vopenshell's own lints
+# do not apply to it.
+[lints.clippy]
+all = { level = "allow", priority = -1 }

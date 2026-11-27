@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Build environment for every Rust binary that ships in the gcp-snp appliance
+# (OpenShell gateway, CLI, supervisor, sandbox; vopenshell attestd and guest).
+#
+# Debian trixie matches the appliance (glibc 2.41, libz3 4.13, libtss2 4.1),
+# so dynamically linked binaries built here run on the image. The supervisor
+# (glibc 2.28 floor) and the sandbox (static musl) are cross-built with zig and
+# cargo-zigbuild, using the same versions upstream pins in its mise.toml.
+#
+# Pins (bump together, then rebuild and re-record artifact hashes):
+# - base image by digest (rust 1.95.0 on trixie);
+# - zig 0.14.1 by sha256 (ziglang.org/download/index.json);
+# - cargo-zigbuild 0.22.3 (crates.io, --locked).
+
+ARG BASE_IMAGE=rust:1.95-trixie@sha256:f49565f188ee00bc2a18dd418183f2c5f23ef7d6e691890517ed341a598f67c3
+FROM ${BASE_IMAGE}
+
+ARG ZIG_VERSION=0.14.1
+ARG ZIG_SHA256=24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+ARG CARGO_ZIGBUILD_VERSION=0.22.3
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# clang/libclang-dev: bindgen (z3-sys, tss-esapi-sys). libz3-dev: the gateway
+# links the system libz3.so.4. libtss2-dev: attestd's `tpm` feature.
+# protobuf-compiler: belt and braces (OpenShell vendors protoc). file and
+# binutils: the upstream glibc-symbol and static-binary checks.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        binutils \
+        ca-certificates \
+        clang \
+        cmake \
+        curl \
+        file \
+        git \
+        jq \
+        libclang-dev \
+        libtss2-dev \
+        libz3-dev \
+        musl-tools \
+        pkg-config \
+        protobuf-compiler \
+        xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL -o /tmp/zig.tar.xz \
+        "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" \
+    && echo "${ZIG_SHA256}  /tmp/zig.tar.xz" | sha256sum -c - \
+    && mkdir -p /opt/zig \
+    && tar -xJf /tmp/zig.tar.xz -C /opt/zig --strip-components=1 \
+    && rm -f /tmp/zig.tar.xz \
+    && ln -s /opt/zig/zig /usr/local/bin/zig \
+    && zig version
+
+# The musl target for the sandbox runtime; rustfmt and clippy for vopenshell's
+# own checks. The toolchain is selected with RUSTUP_TOOLCHAIN=1.95.0 at run
+# time, so the read-only RUSTUP_HOME never needs to change.
+RUN rustup toolchain install 1.95.0 --profile minimal \
+        --component rustfmt,clippy \
+        --target x86_64-unknown-linux-musl \
+    && rustup default 1.95.0
+
+RUN cargo install --locked --root /usr/local cargo-zigbuild --version "${CARGO_ZIGBUILD_VERSION}" \
+    && rm -rf /usr/local/cargo/registry /usr/local/cargo/git \
+    && cargo-zigbuild --version
+
+# Builds run as the invoking host user; HOME, CARGO_HOME and the target
+# directory are bind mounts under ~/.cache/vos-build.
+WORKDIR /src

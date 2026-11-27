@@ -1,0 +1,7 @@
+# Empty process and landlock sections and no network policies.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only: [/usr]
+landlock: {}
+process: {}

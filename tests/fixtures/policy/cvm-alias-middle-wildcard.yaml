@@ -1,0 +1,9 @@
+# A '*' label after the first.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - host: "host.*.internal"
+        port: 17670
+    binaries:
+      - path: /usr/bin/curl

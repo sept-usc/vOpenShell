@@ -1,0 +1,11 @@
+# allowed_ips does not constrain a gateway alias: upstream dials the
+# gateway's address first.
+version: 1
+network_policies:
+  gateway:
+    endpoints:
+      - host: host.openshell.internal
+        port: 17670
+        allowed_ips: ["10.0.0.0/8"]
+    binaries:
+      - path: /usr/bin/curl

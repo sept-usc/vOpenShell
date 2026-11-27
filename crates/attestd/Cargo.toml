@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vopenshell-attestd"
+description = "vopenshell attestation daemon: boot ledger owner and evidence assembly"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vopenshell-attestd"
+path = "src/main.rs"
+
+[features]
+default = []
+# Google vTPM through tpm2-tss (needs libtss2-dev to build).
+tpm = ["dep:tss-esapi"]
+# SEV-SNP guest reports through /dev/sev-guest.
+snp = ["dep:sev"]
+# Intel TDX quotes through configfs-tsm (/sys/kernel/config/tsm/report);
+# plain file I/O, no extra dependency.
+tdx = []
+
+[dependencies]
+vopenshell-protocol.workspace = true
+# The ledger tracker with its include_workdir rule (pure, no I/O):
+# `vopenshell_policy_check::ledger_tracker`.
+vopenshell-policy-check.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+nix.workspace = true
+rand.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+uuid.workspace = true
+clap.workspace = true
+subtle.workspace = true
+# Mock platform signer.
+ed25519-dalek.workspace = true
+# GCE metadata server client (owner key, access mode).
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+http.workspace = true
+bytes.workspace = true
+tss-esapi = { workspace = true, optional = true }
+sev = { workspace = true, optional = true, features = ["snp"] }
+
+[lints]
+workspace = true

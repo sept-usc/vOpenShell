@@ -1,0 +1,616 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Gateway configuration and lifecycle.
+//!
+//! gateway.toml (schema of upstream `openshell-server/src/config_file.rs`,
+//! version 2): gateway on `127.0.0.1:17670`, health on `127.0.0.1:17671`,
+//! `compute_driver = "docker"`, `policy_validation_failure_mode =
+//! "fail_closed"`, `guest_tls_ca` (required by the Docker driver when TLS
+//! is on), explicit `[openshell.gateway.tls]` cert, key and client CA paths,
+//! `[openshell.gateway.mtls_auth] enabled = true`,
+//! `[openshell.gateway.auth] allow_unauthenticated_users = false`,
+//! `[openshell.gateway.gateway_jwt]` paths, and `[openshell.drivers.docker]`
+//! with `image_pull_policy = "never"` and the immutable supervisor and
+//! sandbox runtime image tags. There is no `disable_tls`.
+//!
+//! Start ordering: the controller writes gateway.toml, then the ready file
+//! (`/run/vopenshell/gateway.ready`, content: hex SHA-256 of gateway.toml
+//! and a newline), and only then starts the gateway, so the gateway can
+//! never start on a missing or partial config. Then it waits for `/readyz`
+//! on the health listener ([`GatewayControl`]):
+//! - [`GatewayLaunch::Systemctl`] (default, matches the appliance units):
+//!   `systemctl start openshell-gateway.service`; the unit asserts
+//!   `AssertPathExists=/run/vopenshell/gateway.toml`. The appliance has no
+//!   path unit: nothing but the controller starts the gateway.
+//! - [`GatewayLaunch::Await`]: something else starts the gateway when the
+//!   ready file appears.
+//! - [`GatewayLaunch::Spawn`]: the controller starts the binary itself
+//!   (local tests) and writes its PID to `gateway.pid` in the state
+//!   directory (for test cleanup). The gateway outlives the controller.
+//!
+//! The gateway is started once per boot and never reconfigured: the
+//! gateway.toml GATEWAY_READY records is the one it runs with.
+
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{Context as _, anyhow, bail};
+use bytes::Bytes;
+use http_body_util::{BodyExt as _, Empty};
+use hyper_util::rt::TokioIo;
+use vopenshell_protocol::{Digest32, sha256};
+
+use super::pki::PkiPaths;
+use crate::process::Cmd;
+
+/// Inputs for gateway.toml.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GatewaySettings {
+    /// gRPC/HTTP listener (loopback).
+    pub bind: SocketAddr,
+    /// Health listener (loopback).
+    pub health_bind: SocketAddr,
+    /// Docker socket.
+    pub docker_socket: PathBuf,
+    /// Supervisor image tag.
+    pub supervisor_image: String,
+    /// Sandbox runtime image tag.
+    pub sandbox_image: String,
+    /// Value of the Docker driver's `openshell.sandbox_namespace` label;
+    /// the driver only reconciles containers and volumes in its namespace.
+    pub sandbox_label: String,
+}
+
+/// How the gateway process is started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum GatewayLaunch {
+    /// systemd starts it from the ready file; only wait for `/readyz`.
+    Await,
+    /// `systemctl start <unit>` after writing the ready file.
+    Systemctl,
+    /// Spawn the binary as a child the controller keeps (local tests).
+    Spawn,
+}
+
+/// Quotes a TOML basic string.
+pub fn toml_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c if (c as u32) < 0x20 || c == '\u{7f}' => {
+                out.push_str(&format!("\\u{:04X}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn path_str(p: &Path) -> anyhow::Result<String> {
+    let s = p
+        .to_str()
+        .ok_or_else(|| anyhow!("path {} is not UTF-8", p.display()))?;
+    if !p.is_absolute() {
+        bail!("path {s} must be absolute");
+    }
+    Ok(toml_str(s))
+}
+
+/// Renders gateway.toml.
+pub fn render_gateway_toml(pki: &PkiPaths, s: &GatewaySettings) -> anyhow::Result<String> {
+    if !s.bind.ip().is_loopback() || !s.health_bind.ip().is_loopback() {
+        bail!("the gateway must listen on loopback only");
+    }
+    if s.bind.port() == 0 || s.health_bind.port() == 0 {
+        bail!("gateway ports must be fixed");
+    }
+    if s.sandbox_label.is_empty()
+        || !s
+            .sandbox_label
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.')
+    {
+        bail!("invalid sandbox label {:?}", s.sandbox_label);
+    }
+    for image in [&s.supervisor_image, &s.sandbox_image] {
+        if image.is_empty()
+            || image.ends_with(":dev")
+            || image.ends_with(":latest")
+            || !image.contains(':')
+        {
+            bail!("runtime image {image:?} must have an immutable tag (not dev/latest)");
+        }
+    }
+    Ok(format!(
+        r#"# Generated by vopenshell-guest controller. Do not edit.
+[openshell]
+version = 2
+
+[openshell.gateway]
+name = "vopenshell"
+bind_address = {bind}
+health_bind_address = {health}
+compute_driver = "docker"
+log_level = "info"
+policy_validation_failure_mode = "fail_closed"
+enable_loopback_service_http = true
+guest_tls_ca = {ca}
+
+[openshell.gateway.tls]
+cert_path = {cert}
+key_path = {key}
+client_ca_path = {ca}
+
+[openshell.gateway.mtls_auth]
+enabled = true
+
+[openshell.gateway.auth]
+allow_unauthenticated_users = false
+
+[openshell.gateway.gateway_jwt]
+signing_key_path = {jwt_signing}
+public_key_path = {jwt_public}
+kid_path = {jwt_kid}
+gateway_id = "openshell"
+
+[openshell.drivers.docker]
+socket_path = {docker}
+image_pull_policy = "never"
+supervisor_image = {supervisor}
+sandbox_runtime_image = {sandbox}
+sandbox_label = {label}
+app_armor_profile = "Unconfined"
+"#,
+        bind = toml_str(&s.bind.to_string()),
+        health = toml_str(&s.health_bind.to_string()),
+        ca = path_str(&pki.ca_cert)?,
+        cert = path_str(&pki.server_cert)?,
+        key = path_str(&pki.server_key)?,
+        jwt_signing = path_str(&pki.jwt_signing)?,
+        jwt_public = path_str(&pki.jwt_public)?,
+        jwt_kid = path_str(&pki.jwt_kid)?,
+        docker = path_str(&s.docker_socket)?,
+        supervisor = toml_str(&s.supervisor_image),
+        sandbox = toml_str(&s.sandbox_image),
+        label = toml_str(&s.sandbox_label),
+    ))
+}
+
+/// Writes gateway.toml (0600) and then the ready file; returns the TOML
+/// hash.
+pub fn write_config(toml_path: &Path, toml: &str, ready_file: &Path) -> anyhow::Result<Digest32> {
+    let _ = std::fs::remove_file(ready_file);
+    if toml_path.exists() {
+        bail!(
+            "{} already exists (controller restart is not supported)",
+            toml_path.display()
+        );
+    }
+    crate::write_private_file(toml_path, toml.as_bytes())?;
+    let digest = sha256(toml.as_bytes());
+    crate::write_private_file(ready_file, format!("{}\n", digest.to_hex()).as_bytes())?;
+    Ok(digest)
+}
+
+/// Spawn-mode settings (local tests).
+#[derive(Debug, Clone)]
+pub struct SpawnSettings {
+    /// Gateway binary.
+    pub bin: PathBuf,
+    /// gateway.toml.
+    pub config: PathBuf,
+    /// State directory (database, XDG dirs, log, `gateway.pid`).
+    pub state_dir: PathBuf,
+}
+
+impl SpawnSettings {
+    /// The PID file of the spawned gateway (for test cleanup).
+    pub fn pidfile(&self) -> PathBuf {
+        self.state_dir.join("gateway.pid")
+    }
+}
+
+/// Starts and waits for the gateway in the configured launch mode.
+#[derive(Debug)]
+pub struct GatewayControl {
+    /// Launch mode.
+    pub launch: GatewayLaunch,
+    /// systemd unit (systemctl mode).
+    pub unit: String,
+    /// `systemctl` binary.
+    pub systemctl: PathBuf,
+    /// Spawn-mode settings.
+    pub spawn: SpawnSettings,
+    /// Health listener.
+    pub health: SocketAddr,
+    /// Time allowed for `/readyz`.
+    pub ready_timeout: Duration,
+    /// The spawned gateway (spawn mode). Not killed when dropped: the
+    /// gateway outlives the controller.
+    child: Option<tokio::process::Child>,
+}
+
+impl GatewayControl {
+    /// A controller of the gateway; nothing is started yet.
+    pub fn new(
+        launch: GatewayLaunch,
+        unit: String,
+        systemctl: PathBuf,
+        spawn: SpawnSettings,
+        health: SocketAddr,
+        ready_timeout: Duration,
+    ) -> Self {
+        Self {
+            launch,
+            unit,
+            systemctl,
+            spawn,
+            health,
+            ready_timeout,
+            child: None,
+        }
+    }
+
+    /// Starts the gateway (await mode: nothing to do) and waits until
+    /// `/readyz` answers 200.
+    pub async fn start(&mut self) -> anyhow::Result<()> {
+        match self.launch {
+            GatewayLaunch::Await => {}
+            GatewayLaunch::Systemctl => {
+                Cmd::new(&self.systemctl)
+                    .args(["start", "--", &self.unit])
+                    .timeout(Duration::from_secs(120))
+                    .run_checked(true)
+                    .await?;
+            }
+            GatewayLaunch::Spawn => self.spawn_child()?,
+        }
+        wait_ready(self.health, self.ready_timeout).await
+    }
+
+    fn spawn_child(&mut self) -> anyhow::Result<()> {
+        if self.child.is_some() {
+            bail!("the spawned gateway is still running");
+        }
+        let spawn = &self.spawn;
+        crate::create_private_dir(&spawn.state_dir)?;
+        let log = std::fs::File::create(spawn.state_dir.join("gateway.log"))
+            .context("open the gateway log")?;
+        let db = spawn.state_dir.join("gateway.db");
+        let db_url = format!(
+            "sqlite:{}?mode=rwc",
+            db.to_str()
+                .ok_or_else(|| anyhow!("state dir is not UTF-8"))?
+        );
+        let child = tokio::process::Command::new(&spawn.bin)
+            .arg("--config")
+            .arg(&spawn.config)
+            .arg("--db-url")
+            .arg(db_url)
+            .env("XDG_STATE_HOME", spawn.state_dir.join("state"))
+            .env("XDG_CONFIG_HOME", spawn.state_dir.join("config"))
+            .env("XDG_DATA_HOME", spawn.state_dir.join("data"))
+            .env("OPENSHELL_TELEMETRY_ENABLED", "false")
+            .stdin(std::process::Stdio::null())
+            .stdout(log.try_clone()?)
+            .stderr(log)
+            .kill_on_drop(false)
+            .spawn()
+            .with_context(|| format!("spawn {}", spawn.bin.display()))?;
+        let pid = child
+            .id()
+            .ok_or_else(|| anyhow!("the spawned gateway has no PID"))?;
+        let pidfile = spawn.pidfile();
+        let _ = std::fs::remove_file(&pidfile);
+        crate::write_private_file(&pidfile, format!("{pid}\n").as_bytes())?;
+        tracing::info!(pid, "spawned openshell-gateway");
+        self.child = Some(child);
+        Ok(())
+    }
+}
+
+/// One HTTP/1.1 GET on loopback; returns the status code.
+pub async fn http_get_status(addr: SocketAddr, path: &str) -> anyhow::Result<u16> {
+    let stream = tokio::net::TcpStream::connect(addr).await?;
+    stream.set_nodelay(true)?;
+    let (mut sender, conn) =
+        hyper::client::conn::http1::handshake::<_, Empty<Bytes>>(TokioIo::new(stream)).await?;
+    let task = tokio::spawn(conn);
+    let req = hyper::Request::get(path)
+        .header(hyper::header::HOST, addr.to_string())
+        .body(Empty::new())?;
+    let resp = sender.send_request(req).await?;
+    let status = resp.status().as_u16();
+    let _ = resp.into_body().collect().await;
+    task.abort();
+    Ok(status)
+}
+
+/// Waits until `GET /readyz` on the health listener returns 200.
+pub async fn wait_ready(health: SocketAddr, timeout: Duration) -> anyhow::Result<()> {
+    let deadline = tokio::time::Instant::now() + timeout;
+    loop {
+        match tokio::time::timeout(Duration::from_secs(5), http_get_status(health, "/readyz")).await
+        {
+            Ok(Ok(200)) => return Ok(()),
+            Ok(Ok(code)) => tracing::debug!(code, "gateway not ready"),
+            Ok(Err(e)) => tracing::debug!(error = %e, "gateway health not reachable"),
+            Err(_) => tracing::debug!("gateway health timed out"),
+        }
+        if tokio::time::Instant::now() >= deadline {
+            bail!(
+                "gateway did not become ready within {} s",
+                timeout.as_secs()
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+}
+
+/// `openshell-gateway --version` (one line, at most 200 bytes).
+pub async fn gateway_version(gateway_bin: &Path) -> anyhow::Result<String> {
+    let out = Cmd::new(gateway_bin)
+        .arg("--version")
+        .timeout(Duration::from_secs(30))
+        .run_checked(true)
+        .await?;
+    let v = out.stdout_str()?.trim();
+    if v.is_empty() || v.len() > 200 || v.contains('\n') {
+        bail!("unexpected gateway --version output");
+    }
+    Ok(v.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{TempDir, write_script};
+
+    fn settings() -> GatewaySettings {
+        GatewaySettings {
+            bind: "127.0.0.1:17670".parse().unwrap(),
+            health_bind: "127.0.0.1:17671".parse().unwrap(),
+            docker_socket: "/var/run/docker.sock".into(),
+            supervisor_image: "openshell/supervisor:vos1".into(),
+            sandbox_image: "openshell/sandbox:vos1".into(),
+            sandbox_label: "vopenshell".into(),
+        }
+    }
+
+    #[test]
+    fn renders_hardened_config() {
+        let paths = PkiPaths::under(Path::new("/run/vopenshell/pki"));
+        let t = render_gateway_toml(&paths, &settings()).unwrap();
+        for needle in [
+            "version = 2",
+            "bind_address = \"127.0.0.1:17670\"",
+            "health_bind_address = \"127.0.0.1:17671\"",
+            "compute_driver = \"docker\"",
+            "guest_tls_ca = \"/run/vopenshell/pki/ca.crt\"",
+            "cert_path = \"/run/vopenshell/pki/server/tls.crt\"",
+            "key_path = \"/run/vopenshell/pki/server/tls.key\"",
+            "client_ca_path = \"/run/vopenshell/pki/ca.crt\"",
+            "[openshell.gateway.mtls_auth]\nenabled = true",
+            "allow_unauthenticated_users = false",
+            "signing_key_path = \"/run/vopenshell/pki/jwt/signing.pem\"",
+            "public_key_path = \"/run/vopenshell/pki/jwt/public.pem\"",
+            "kid_path = \"/run/vopenshell/pki/jwt/kid\"",
+            "image_pull_policy = \"never\"",
+            "supervisor_image = \"openshell/supervisor:vos1\"",
+            "sandbox_runtime_image = \"openshell/sandbox:vos1\"",
+            "sandbox_label = \"vopenshell\"",
+            "policy_validation_failure_mode = \"fail_closed\"",
+        ] {
+            assert!(t.contains(needle), "missing {needle:?}");
+        }
+        assert!(!t.contains("disable_tls"));
+        assert!(!t.contains("database_url"));
+        assert!(!t.contains("ca.key"));
+    }
+
+    #[test]
+    fn rejects_unsafe_settings_and_escapes() {
+        let paths = PkiPaths::under(Path::new("/run/vopenshell/pki"));
+        let mut s = settings();
+        s.bind = "0.0.0.0:17670".parse().unwrap();
+        assert!(render_gateway_toml(&paths, &s).is_err());
+        let mut s = settings();
+        s.supervisor_image = "ghcr.io/nvidia/openshell/supervisor:dev".into();
+        assert!(render_gateway_toml(&paths, &s).is_err());
+        let rel = PkiPaths::under(Path::new("pki"));
+        assert!(render_gateway_toml(&rel, &settings()).is_err());
+        assert_eq!(toml_str("a\"b\\c\n\u{1}"), "\"a\\\"b\\\\c\\n\\u0001\"");
+    }
+
+    #[test]
+    fn writes_config_then_ready_file() {
+        let tmp = TempDir::new("gwcfg");
+        let toml = tmp.path().join("gateway.toml");
+        let ready = tmp.path().join("gateway.ready");
+        let d = write_config(&toml, "x = 1\n", &ready).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&ready).unwrap(),
+            format!("{}\n", d.to_hex())
+        );
+        assert!(write_config(&toml, "x = 1\n", &ready).is_err());
+    }
+
+    async fn health_server() -> SocketAddr {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((s, _)) = listener.accept().await else {
+                    return;
+                };
+                tokio::spawn(async move {
+                    let svc = hyper::service::service_fn(
+                        |_req: hyper::Request<hyper::body::Incoming>| async {
+                            Ok::<_, std::convert::Infallible>(hyper::Response::new(
+                                http_body_util::Full::new(Bytes::new()),
+                            ))
+                        },
+                    );
+                    let _ = hyper::server::conn::http1::Builder::new()
+                        .serve_connection(TokioIo::new(s), svc)
+                        .await;
+                });
+            }
+        });
+        addr
+    }
+
+    fn control(
+        launch: GatewayLaunch,
+        bin: PathBuf,
+        systemctl: PathBuf,
+        state: &Path,
+        health: SocketAddr,
+    ) -> GatewayControl {
+        GatewayControl::new(
+            launch,
+            "openshell-gateway.service".into(),
+            systemctl,
+            SpawnSettings {
+                bin,
+                config: state.join("gateway.toml"),
+                state_dir: state.join("gw"),
+            },
+            health,
+            Duration::from_secs(5),
+        )
+    }
+
+    /// Waits until the fake gateway's log shows `n` starts (its trap is
+    /// installed then; the always-ready health server cannot tell).
+    async fn started(log: &Path, n: usize) {
+        for _ in 0..200 {
+            let l = std::fs::read_to_string(log).unwrap_or_default();
+            if l.matches("started").count() >= n {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("the fake gateway did not start");
+    }
+
+    #[tokio::test]
+    async fn spawn_mode_keeps_the_child() {
+        let tmp = TempDir::new("gwspawn");
+        let health = health_server().await;
+        let gateway = write_script(
+            tmp.path(),
+            "gw-bin",
+            "trap 'exit 0' TERM\necho started >&2\nwhile :; do sleep 0.05; done",
+        );
+        let mut gw = control(
+            GatewayLaunch::Spawn,
+            gateway,
+            "/bin/false".into(),
+            tmp.path(),
+            health,
+        );
+        gw.start().await.unwrap();
+        let pidfile = tmp.path().join("gw/gateway.pid");
+        let pid: i32 = std::fs::read_to_string(&pidfile)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        assert!(pid > 0);
+        started(&tmp.path().join("gw/gateway.log"), 1).await;
+        // A second start while the child runs is refused.
+        assert!(gw.start().await.is_err());
+        // The gateway outlives its controller.
+        drop(gw);
+        assert!(Path::new(&format!("/proc/{pid}")).exists());
+        nix::sys::signal::kill(
+            nix::unistd::Pid::from_raw(pid),
+            nix::sys::signal::Signal::SIGTERM,
+        )
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn systemctl_and_await_modes() {
+        let tmp = TempDir::new("gwsysd");
+        let health = health_server().await;
+        let log = tmp.path().join("systemctl.log");
+        let systemctl = write_script(
+            tmp.path(),
+            "systemctl",
+            &format!("echo \"$*\" >> {log}", log = log.display()),
+        );
+        let mut gw = control(
+            GatewayLaunch::Systemctl,
+            "/bin/false".into(),
+            systemctl,
+            tmp.path(),
+            health,
+        );
+        gw.start().await.unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&log).unwrap(),
+            "start -- openshell-gateway.service\n"
+        );
+        // Await mode: only the wait for /readyz.
+        let mut gw = control(
+            GatewayLaunch::Await,
+            "/bin/false".into(),
+            "/bin/false".into(),
+            tmp.path(),
+            health,
+        );
+        gw.start().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn version_and_readiness() {
+        let tmp = TempDir::new("gwver");
+        let bin = write_script(tmp.path(), "gw", "echo 'openshell-gateway 0.0.0'");
+        assert_eq!(
+            gateway_version(&bin).await.unwrap(),
+            "openshell-gateway 0.0.0"
+        );
+        // Readiness against a tiny HTTP server.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let (s, _) = listener.accept().await.unwrap();
+                tokio::spawn(async move {
+                    let svc = hyper::service::service_fn(
+                        |req: hyper::Request<hyper::body::Incoming>| async move {
+                            let code = if req.uri().path() == "/readyz" {
+                                200
+                            } else {
+                                404
+                            };
+                            Ok::<_, std::convert::Infallible>(
+                                hyper::Response::builder()
+                                    .status(code)
+                                    .body(http_body_util::Full::new(Bytes::new()))
+                                    .unwrap(),
+                            )
+                        },
+                    );
+                    let _ = hyper::server::conn::http1::Builder::new()
+                        .serve_connection(TokioIo::new(s), svc)
+                        .await;
+                });
+            }
+        });
+        wait_ready(addr, Duration::from_secs(5)).await.unwrap();
+        assert_eq!(http_get_status(addr, "/x").await.unwrap(), 404);
+        let dead: SocketAddr = "127.0.0.1:1".parse().unwrap();
+        assert!(wait_ready(dead, Duration::from_millis(300)).await.is_err());
+    }
+}

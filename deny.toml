@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# cargo-deny configuration (https://embarkstudios.github.io/cargo-deny/).
+# Run: cargo deny check
+
+[graph]
+# Include the optional attestd `tpm` and `snp` features.
+all-features = true
+
+# -- Advisories ----------------------------------------------------------------
+[advisories]
+yanked = "deny"
+unmaintained = "workspace"
+maximum-db-staleness = "P30D"
+ignore = [
+    # The verifier uses `rsa` only to verify public-key signatures (TPM quote,
+    # AK certificate chain); the Marvin timing attack concerns private-key
+    # decryption. No fixed stable `rsa` exists yet (0.10 is a release
+    # candidate).
+    { id = "RUSTSEC-2023-0071", reason = "rsa Marvin attack: verification only, no private-key operations" },
+]
+
+# -- Licenses ------------------------------------------------------------------
+[licenses]
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "CDLA-Permissive-2.0",
+]
+
+# option-ext (via sev -> dirs) is MPL-2.0: file-level copyleft, used
+# unmodified, compatible with distributing Apache-2.0 binaries.
+exceptions = [
+    { allow = ["MPL-2.0"], crate = "option-ext" },
+]
+
+[licenses.private]
+ignore = true
+
+# -- Bans ----------------------------------------------------------------------
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+deny = [
+    # TLS must not pull the aws-lc C/cmake build; rustls uses ring.
+    { name = "aws-lc-sys", reason = "use the ring provider" },
+    # No OpenSSL anywhere (sev must stay on crypto_nossl).
+    { name = "openssl-sys", reason = "pure-Rust crypto only" },
+]
+
+# -- Sources -------------------------------------------------------------------
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

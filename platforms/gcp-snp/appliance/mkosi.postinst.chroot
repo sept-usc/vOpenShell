@@ -1,0 +1,116 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Runs inside the image after package installation. Fails the build if the
+# pinned Debian kernel lacks what OpenShell and vopenshell need, rather than
+# producing an image that boots but cannot run a sandbox:
+# - Landlock (OpenShell requires ABI 3; it must also be an active LSM),
+# - seccomp filters (user notification), overlayfs (containerd snapshotter),
+# - the platform's guest driver (/etc/vopenshell/platform, written by
+#   scripts/build-image.sh): gcp-snp the SEV guest driver; gcp-tdx the TDX
+#   guest support and driver with configfs-tsm reports (the quote comes from
+#   /sys/kernel/config/tsm/report), configfs, and ACPI (the TD firmware's
+#   CC event log comes from /sys/firmware/acpi/tables),
+# - the TPM drivers and dm-verity,
+# - Linux bridges: dockerd creates its default bridge, docker0, at start
+#   and does not start without one, although no container uses it (the
+#   workload has `none` networking, the supervisor the host network).
+# It also checks the image's resolver configuration, which /etc being
+# read-only at runtime fixes at build time (below), and that no time
+# synchronization client is installed: the guest clock is the hypervisor's
+# (kvm-clock), so nothing on the deployer's network can set it.
+
+set -eu
+
+cfg=""
+for c in /boot/config-* /usr/lib/modules/*/config; do
+	[ -f "$c" ] && cfg="$c" && break
+done
+[ -n "$cfg" ] || { echo "kernel config not found" >&2; exit 1; }
+echo "kernel config: $cfg"
+
+need() {
+	if ! grep -Eq "^$1=(y|m)$" "$cfg"; then
+		echo "kernel lacks $1" >&2
+		exit 1
+	fi
+	grep -E "^$1=" "$cfg"
+}
+
+need CONFIG_SECURITY_LANDLOCK
+need CONFIG_SECCOMP_FILTER
+need CONFIG_OVERLAY_FS
+platform="$(cat /etc/vopenshell/platform 2>/dev/null || true)"
+echo "platform: ${platform:-none}"
+case "$platform" in
+	gcp-snp)
+		need CONFIG_SEV_GUEST
+		;;
+	gcp-tdx)
+		need CONFIG_INTEL_TDX_GUEST
+		need CONFIG_TDX_GUEST_DRIVER
+		need CONFIG_TSM_REPORTS
+		need CONFIG_CONFIGFS_FS
+		need CONFIG_ACPI
+		;;
+	*)
+		echo "/etc/vopenshell/platform names no known platform (gcp-snp or gcp-tdx)" >&2
+		exit 1
+		;;
+esac
+need CONFIG_TCG_TPM
+need CONFIG_DM_VERITY
+need CONFIG_EROFS_FS
+need CONFIG_SCSI_VIRTIO
+need CONFIG_BLK_DEV_NVME
+need CONFIG_GVE
+need CONFIG_BRIDGE
+
+# The endpoint's unprivileged user must exist in the image: /etc is
+# read-only at runtime.
+systemd-sysusers /usr/lib/sysusers.d/vopenshell.conf
+getent passwd vopenshell-endpoint >/dev/null || {
+	echo "user vopenshell-endpoint was not created" >&2
+	exit 1
+}
+getent passwd vopenshell-endpoint
+
+# For a registry pull the endpoint resolves the registry's host names with
+# glibc (nsswitch `hosts: files dns`) through /etc/resolv.conf, which must
+# be the systemd-resolved package's link to its stub (127.0.0.53). resolved
+# forwards to the DNS server of the DHCP lease (90-vos-dhcp.network; on GCE
+# the metadata server).
+resolv="$(readlink /etc/resolv.conf || true)"
+echo "/etc/resolv.conf -> ${resolv:-not a link}"
+[ "$resolv" = ../run/systemd/resolve/stub-resolv.conf ] || {
+	echo "/etc/resolv.conf is not the link to systemd-resolved's stub-resolv.conf" >&2
+	exit 1
+}
+grep -E '^hosts:' /etc/nsswitch.conf || true
+grep -Eq '^hosts:([[:space:]]+[^[:space:]]+)*[[:space:]]+dns([[:space:]]|$)' /etc/nsswitch.conf || {
+	echo "/etc/nsswitch.conf resolves hosts without DNS" >&2
+	exit 1
+}
+
+lsm="$(sed -n 's/^CONFIG_LSM="\(.*\)"$/\1/p' "$cfg")"
+echo "CONFIG_LSM=$lsm"
+case ",$lsm," in
+	*,landlock,*) ;;
+	*)
+		echo "landlock is not in the default LSM list; add lsm=landlock,... to KernelCommandLine" >&2
+		exit 1
+		;;
+esac
+
+# No time synchronization client: the guest clock is the hypervisor's
+# (kvm-clock, initial time from the host). Receiver binding checks server
+# certificates' validity against it, so nothing on the deployer's network
+# may set it.
+for t in /usr/lib/systemd/systemd-timesyncd /usr/sbin/chronyd /usr/sbin/ntpd \
+	/usr/sbin/ntpdate /usr/bin/sntp /usr/sbin/openntpd /usr/sbin/ntpsec; do
+	if [ -e "$t" ]; then
+		echo "a time synchronization client is installed ($t); the guest clock must be the hypervisor's only" >&2
+		exit 1
+	fi
+done
+echo "time synchronization client: none"

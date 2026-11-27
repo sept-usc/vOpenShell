@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# `debug` variant only: prints one `vos-debug-unit` line per TCB unit
+# (attestd, the endpoint, the controller, the gateway) with its
+# OOMScoreAdjust as systemd has it and its main process's oom_score_adj
+# and uid as the kernel has them (/usr/libexec/vopenshell/debug-units.sh). The
+# journal forwards it to the serial console, which
+# `gcloud compute instances get-serial-port-output` reads.
+[Unit]
+Description=vopenshell debug: the TCB units' OOM protection
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/vopenshell/debug-units.sh
+StandardOutput=journal+console

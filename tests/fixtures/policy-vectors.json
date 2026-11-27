@@ -1,0 +1,2213 @@
+{
+  "openshell_commit": "8719fc9f37a93dd96435cf6753ae53c8ee8809e6",
+  "generator": "scripts/gen-policy-vectors.sh",
+  "vectors": [
+    {
+      "name": "vopenshell:examples/allowlist-team/policy.yaml",
+      "yaml": "# SPDX-License-Identifier: Apache-2.0\n#\n# OpenShell sandbox policy for the allowlist-team example's `research`\n# sandbox (upstream policy schema version 1; see\n# docs/how-it-works/policies/schema.mdx at the pinned OpenShell commit). The\n# owner signs this file into the ADMIT event; READBACK records the policy\n# OpenShell actually accepted. Callers check it with\n# `vopenshell call --expect-policy policy.yaml`.\n#\n# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp\n#   writable and the system read-only. Landlock is a hard requirement: the\n#   sandbox does not start without the filesystem rules.\n# - Egress: only HTTPS to api.github.com, only from the Python interpreter,\n#   read-only REST (GET, HEAD, OPTIONS) with L7 enforcement. Everything else,\n#   including host.openshell.internal (the gateway), is denied.\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app]\n  read_write: [/sandbox, /tmp, /dev/null]\n\nlandlock:\n  compatibility: hard_requirement\n\nprocess:\n  run_as_user: \"1500\"\n  run_as_group: \"1500\"\n\nnetwork_policies:\n  github_api:\n    name: github-api-readonly\n    endpoints:\n      - host: api.github.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: read-only\n    binaries:\n      - path: /usr/local/bin/python3.13\n",
+      "upstream_policy_bytes": 227,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/bin",
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/proc",
+            "/dev/urandom",
+            "/etc",
+            "/app"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "hard_requirement"
+        },
+        "process": {
+          "run_as_user": "1500",
+          "run_as_group": "1500"
+        },
+        "network_policies": {
+          "github_api": {
+            "name": "github-api-readonly",
+            "endpoints": [
+              {
+                "host": "api.github.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "read-only"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/local/bin/python3.13"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:examples/dealpulse/policy.yaml",
+      "yaml": "# SPDX-License-Identifier: Apache-2.0\n#\n# OpenShell sandbox policy for the DealPulse API (upstream policy schema\n# version 1). The owner signs it into ADMIT; callers require the same bytes\n# with `vopenshell call --expect-policy examples/dealpulse/policy.yaml`.\n# Replace REPLACE_ME_BUCKET with the public snapshot bucket before deploying\n# (README), and publish the resulting file: callers compare it byte for byte.\n#\n# Filesystem\n# - The system directories and the application (/app) are read-only; only\n#   the working directory /sandbox, /tmp and /dev/null are writable. Sync\n#   keeps the accepted snapshot and the local inbox under /sandbox/data.\n# - include_workdir: true, with /sandbox listed under read_write as\n#   vOpenShell requires. OpenShell needs a working directory the sandbox\n#   user can write; DealPulse's own, /app, belongs to root, so the image\n#   adds /sandbox (examples/dealpulse/Dockerfile.vos) and /app stays\n#   read-only.\n# - Landlock is a hard requirement: the sandbox does not start without the\n#   filesystem rules (vOpenShell refuses best_effort).\n#\n# Process\n# - The image's non-root user `app`, uid 10001 (DealPulse's Dockerfile:\n#   `useradd -r -u 10001 app`, `USER app`). Upstream OpenShell takes only\n#   numeric IDs (or `sandbox`), so the user is given by number. The group is\n#   left out: `useradd -r` picks a system gid, and the VM takes the primary\n#   group from the user's /etc/passwd entry. The VM does not read the image\n#   before ADMIT: a user it cannot run (ID 0, or no such entry) FAULTs the\n#   deployment when the sandbox starts. scripts/build-dealpulse.sh checks the\n#   built image first (uid 10001, uid and gid not 0).\n#\n# Egress: deny by default. One rule allows GET on four path patterns:\n# - GET of the metadata and of the content of serving/latest.json (the\n#   manifest naming the current snapshot) and of serving/versions/*.json.gz\n#   (the immutable snapshot versions), in the public bucket, as\n#   dealpulse.sync reads them (google-cloud-storage 3.17.1 reading\n#   anonymously, STORAGE_EMULATOR_HOST in deploy.toml). Measured requests:\n#     GET /storage/v1/b/B/o/serving%2Flatest.json?projection=noAcl&...\n#     GET /download/storage/v1/b/B/o/serving%2Flatest.json?generation=N&alt=media&ifGenerationMatch=N\n#     GET /storage/v1/b/B/o/serving%2Fversions%2F<rev>-<sha256>.json.gz?...\n#     GET /download/storage/v1/b/B/o/serving%2Fversions%2F<rev>-<sha256>.json.gz?...\n#   On storage.googleapis.com:443 only, with L7 inspection (protocol: rest)\n#   that blocks (enforcement: enforce) any other method or path on the\n#   request line: no other object, no other bucket, and no write to any\n#   bucket. In particular sync's uploads of searches with no match\n#   (POST /upload/storage/v1/b/B/o?uploadType=multipart, to inbox/) are\n#   refused inside the VM and never reach GCS (deploy.toml). Naming only the\n#   host would let the sandbox write into any bucket, an attacker's\n#   included, since the host is shared by every GCS user.\n# - allow_encoded_slash: true. GCS puts the object name in one path\n#   segment with its slashes encoded (serving%2Flatest.json), which OpenShell\n#   refuses by default. With the option, OpenShell keeps %2F in the\n#   canonical path and matches the rules against it; it resolves real dot\n#   segments and rejects any `.` or `..` behind %2F. `*` stops only at a\n#   real `/`, so\n#   serving%2Fversions%2F*.json.gz matches any object name under\n#   serving/versions/ ending in .json.gz in this bucket, and nothing else.\n# - Measured on gcp-tdx with the previous policy: HEAD passes the GET rules,\n#   and a GET carrying X-HTTP-Method-Override reaches GCS, which honors the\n#   override (OpenShell does not read the header). Writes are therefore\n#   refused by the policy and by GCS together: every request is anonymous,\n#   so GCS refuses any write it is asked for.\n# - Only /usr/local/bin/python3.13, the kernel-resolved executable of the\n#   image's python3 and of uvicorn (OpenShell matches the real path, not the\n#   python3 link), and what it starts.\n# - Nothing else: no other host, method or port; in particular no GCE\n#   metadata server (169.254.169.254, metadata.google.internal: vOpenShell\n#   refuses link-local hosts and OpenShell refuses them at run time), no\n#   oauth2.googleapis.com, no gateway (host.openshell.internal).\n# - What an allowed read can still carry is bounded, not zero. Query strings\n#   cannot be allow-listed (an allow rule constrains only the parameters it\n#   names and lets others through), and headers (User-Agent, x-goog-*) and\n#   the number and timing of requests are not constrained either. All of it\n#   reaches only Google's GCS frontend for these paths: Google sees it,\n#   and our bucket's access logs (when enabled) record it.\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app]\n  read_write: [/sandbox, /tmp, /dev/null]\n\nlandlock:\n  compatibility: hard_requirement\n\nprocess:\n  run_as_user: \"10001\"\n\nnetwork_policies:\n  gcs_snapshot:\n    name: gcs-snapshot-read\n    endpoints:\n      - host: storage.googleapis.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        allow_encoded_slash: true\n        rules:\n          - allow:\n              method: GET\n              path: /storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Flatest.json\n          - allow:\n              method: GET\n              path: /download/storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Flatest.json\n          - allow:\n              method: GET\n              path: /storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Fversions%2F*.json.gz\n          - allow:\n              method: GET\n              path: /download/storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Fversions%2F*.json.gz\n    binaries:\n      - path: /usr/local/bin/python3.13\n",
+      "upstream_policy_bytes": 533,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/bin",
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/proc",
+            "/dev/urandom",
+            "/etc",
+            "/app"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "hard_requirement"
+        },
+        "process": {
+          "run_as_user": "10001"
+        },
+        "network_policies": {
+          "gcs_snapshot": {
+            "name": "gcs-snapshot-read",
+            "endpoints": [
+              {
+                "host": "storage.googleapis.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Flatest.json"
+                    }
+                  },
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/download/storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Flatest.json"
+                    }
+                  },
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Fversions%2F*.json.gz"
+                    }
+                  },
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/download/storage/v1/b/REPLACE_ME_BUCKET/o/serving%2Fversions%2F*.json.gz"
+                    }
+                  }
+                ],
+                "allow_encoded_slash": true
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/local/bin/python3.13"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:examples/opencode-agent/policy.yaml",
+      "yaml": "# SPDX-License-Identifier: Apache-2.0\n#\n# OpenShell sandbox policy for the opencode-agent example (upstream policy\n# schema version 1; see docs/how-it-works/policies/schema.mdx at the pinned\n# OpenShell commit). The owner signs this file into the ADMIT event;\n# READBACK records the policy OpenShell actually accepted.\n#\n# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp\n#   writable and the system read-only; /opt/opencode (opencode's pins and\n#   its configuration) and /app (the HTTP service and the task fixtures) are\n#   read-only, and opencode and ripgrep are under /usr. Landlock is a hard\n#   requirement: the sandbox does not start without the filesystem rules.\n# - Egress: this policy has no network rule of its own. The `openrouter`\n#   provider the deploy file attaches adds its profile's rule unchanged\n#   (_provider_openrouter: openrouter.ai:443, REST, read-write, L7\n#   enforce) for /usr/local/bin/opencode, which in this image is the\n#   opencode executable itself. The supervisor matches the executable the\n#   kernel reports for a process, or one of its ancestors, so opencode and\n#   the processes it starts reach openrouter.ai; the HTTP service (Node.js,\n#   not started by opencode) reaches nothing. Everything else, including\n#   models.opencode.ai (opencode's model catalog), registry.npmjs.org\n#   (plugins, updates), github.com (ripgrep downloads), opencode.ai\n#   (sharing) and host.openshell.internal (the gateway), is denied. The\n#   supervisor substitutes the API key for its placeholder on requests to\n#   openrouter.ai:443 only.\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app, /opt/opencode]\n  read_write: [/sandbox, /tmp, /dev/null]\n\nlandlock:\n  compatibility: hard_requirement\n\nprocess:\n  run_as_user: \"1500\"\n  run_as_group: \"1500\"\n",
+      "upstream_policy_bytes": 141,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/bin",
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/proc",
+            "/dev/urandom",
+            "/etc",
+            "/app",
+            "/opt/opencode"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "hard_requirement"
+        },
+        "process": {
+          "run_as_user": "1500",
+          "run_as_group": "1500"
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:examples/pi-agent/policy.yaml",
+      "yaml": "# SPDX-License-Identifier: Apache-2.0\n#\n# OpenShell sandbox policy for the pi-agent example (upstream policy schema\n# version 1; see docs/how-it-works/policies/schema.mdx at the pinned OpenShell\n# commit). The owner signs this file into the ADMIT event; READBACK records\n# the policy OpenShell actually accepted.\n#\n# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp\n#   writable and the system read-only; /opt/pi (Pi and its dependencies) and\n#   /app (the HTTP service) are read-only. Landlock is a hard requirement:\n#   the sandbox does not start without the filesystem rules.\n# - Egress: only HTTPS to openrouter.ai, only from Node.js\n#   (/usr/local/bin/node is a regular file in the image, which is what the\n#   supervisor matches: the kernel-resolved /proc/<pid>/exe), REST with L7\n#   enforcement. Everything else, including pi.dev (version checks, model\n#   catalogs, install reports), github.com (fd and ripgrep downloads),\n#   registry.npmjs.org and host.openshell.internal (the gateway), is denied.\n# - The `openrouter` provider the deploy file attaches adds its profile's\n#   rule (_provider_openrouter: openrouter.ai:443, rest, read-write,\n#   enforce) for /usr/local/bin/opencode only, so it is this rule that lets\n#   Node.js reach openrouter.ai. Its endpoint metadata (protocol,\n#   enforcement, tls) equals the profile's, as OpenShell requires for two\n#   rules on the same host and port. The supervisor substitutes the API key\n#   for its placeholder on requests to openrouter.ai:443 whichever rule\n#   allowed them, and on no other destination.\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app, /opt/pi]\n  read_write: [/sandbox, /tmp, /dev/null]\n\nlandlock:\n  compatibility: hard_requirement\n\nprocess:\n  run_as_user: \"1500\"\n  run_as_group: \"1500\"\n\nnetwork_policies:\n  openrouter:\n    name: openrouter-inference\n    endpoints:\n      - host: openrouter.ai\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: read-write\n    binaries:\n      - path: /usr/local/bin/node\n",
+      "upstream_policy_bytes": 230,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/bin",
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/proc",
+            "/dev/urandom",
+            "/etc",
+            "/app",
+            "/opt/pi"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "hard_requirement"
+        },
+        "process": {
+          "run_as_user": "1500",
+          "run_as_group": "1500"
+        },
+        "network_policies": {
+          "openrouter": {
+            "name": "openrouter-inference",
+            "endpoints": [
+              {
+                "host": "openrouter.ai",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "read-write"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/local/bin/node"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:examples/pi-terminal/policy.yaml",
+      "yaml": "# SPDX-License-Identifier: Apache-2.0\n#\n# OpenShell sandbox policy for the pi-terminal example (upstream policy\n# schema version 1; see docs/how-it-works/policies/schema.mdx at the pinned\n# OpenShell commit). The owner signs this file into the ADMIT event;\n# READBACK records the policy OpenShell actually accepted.\n#\n# It is the pi-agent example's policy (../pi-agent/policy.yaml) plus the\n# terminal devices:\n#\n# - /dev/pts read-write: the terminal server's `script` opens a new pty\n#   (Docker's /dev/ptmx is a link to pts/ptmx) and a resize runs\n#   `stty -F /dev/pts/N`. /dev/tty read-write: a program on the terminal\n#   may open its controlling terminal by that name.\n# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp\n#   writable and the system read-only; /opt/pi (Pi and its dependencies) and\n#   /app (the servers) are read-only. Landlock is a hard requirement: the\n#   sandbox does not start without the filesystem rules. The working\n#   directory (/sandbox, include_workdir) is listed read-write.\n# - Egress: only HTTPS to openrouter.ai, only from Node.js\n#   (/usr/local/bin/node is a regular file in the image, which is what the\n#   supervisor matches: the kernel-resolved /proc/<pid>/exe), REST with L7\n#   enforcement. Everything else is denied. The `openrouter` provider adds\n#   its profile's rule (_provider_openrouter, for /usr/local/bin/opencode\n#   only) with the same endpoint metadata; the supervisor substitutes the\n#   API key for its placeholder on requests to openrouter.ai:443 only. A\n#   command the caller runs from Pi's terminal UI (`!`) descends from\n#   Node.js, so it can reach openrouter.ai with the key too (see the\n#   README).\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app, /opt/pi]\n  read_write: [/sandbox, /tmp, /dev/null, /dev/pts, /dev/tty]\n\nlandlock:\n  compatibility: hard_requirement\n\nprocess:\n  run_as_user: \"1500\"\n  run_as_group: \"1500\"\n\nnetwork_policies:\n  openrouter:\n    name: openrouter-inference\n    endpoints:\n      - host: openrouter.ai\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: read-write\n    binaries:\n      - path: /usr/local/bin/node\n",
+      "upstream_policy_bytes": 250,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/bin",
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/proc",
+            "/dev/urandom",
+            "/etc",
+            "/app",
+            "/opt/pi"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null",
+            "/dev/pts",
+            "/dev/tty"
+          ]
+        },
+        "landlock": {
+          "compatibility": "hard_requirement"
+        },
+        "process": {
+          "run_as_user": "1500",
+          "run_as_group": "1500"
+        },
+        "network_policies": {
+          "openrouter": {
+            "name": "openrouter-inference",
+            "endpoints": [
+              {
+                "host": "openrouter.ai",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "read-write"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/local/bin/node"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:examples/private-agent/policy.yaml",
+      "yaml": "# SPDX-License-Identifier: Apache-2.0\n#\n# OpenShell sandbox policy for the private-agent example (upstream policy\n# schema version 1; see docs/how-it-works/policies/schema.mdx at the pinned\n# OpenShell commit). The owner signs this file into the ADMIT event; READBACK\n# records the policy OpenShell actually accepted.\n#\n# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp\n#   writable and the system read-only. Landlock is a hard requirement: the\n#   sandbox does not start without the filesystem rules.\n# - Egress: only HTTPS to api.github.com, only from the Python interpreter,\n#   read-only REST (GET, HEAD, OPTIONS) with L7 enforcement. Everything else,\n#   including host.openshell.internal (the gateway), is denied.\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app]\n  read_write: [/sandbox, /tmp, /dev/null]\n\nlandlock:\n  compatibility: hard_requirement\n\nprocess:\n  run_as_user: \"1500\"\n  run_as_group: \"1500\"\n\nnetwork_policies:\n  github_api:\n    name: github-api-readonly\n    endpoints:\n      - host: api.github.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: read-only\n    binaries:\n      - path: /usr/local/bin/python3.13\n",
+      "upstream_policy_bytes": 227,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/bin",
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/proc",
+            "/dev/urandom",
+            "/etc",
+            "/app"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "hard_requirement"
+        },
+        "process": {
+          "run_as_user": "1500",
+          "run_as_group": "1500"
+        },
+        "network_policies": {
+          "github_api": {
+            "name": "github-api-readonly",
+            "endpoints": [
+              {
+                "host": "api.github.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "read-only"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/local/bin/python3.13"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:examples/public-service/policy.yaml",
+      "yaml": "# SPDX-License-Identifier: Apache-2.0\n#\n# OpenShell sandbox policy for the public-service example (upstream policy\n# schema version 1; see docs/how-it-works/policies/schema.mdx at the pinned\n# OpenShell commit). End users compare it with ADMIT\n# (`vopenshell verify --expect-policy policy.yaml`); READBACK records the\n# policy OpenShell actually accepted.\n#\n# - The agent runs as the image's non-root user (1500) with /sandbox and /tmp\n#   writable and the system read-only. Landlock is a hard requirement: the\n#   sandbox does not start without the filesystem rules.\n# - Egress: only HTTPS to api.github.com, only from the Python interpreter,\n#   read-only REST (GET, HEAD, OPTIONS) with L7 enforcement. Everything else,\n#   including host.openshell.internal (the gateway), is denied.\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /lib64, /proc, /dev/urandom, /etc, /app]\n  read_write: [/sandbox, /tmp, /dev/null]\n\nlandlock:\n  compatibility: hard_requirement\n\nprocess:\n  run_as_user: \"1500\"\n  run_as_group: \"1500\"\n\nnetwork_policies:\n  github_api:\n    name: github-api-readonly\n    endpoints:\n      - host: api.github.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: read-only\n    binaries:\n      - path: /usr/local/bin/python3.13\n",
+      "upstream_policy_bytes": 227,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/bin",
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/proc",
+            "/dev/urandom",
+            "/etc",
+            "/app"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "hard_requirement"
+        },
+        "process": {
+          "run_as_user": "1500",
+          "run_as_group": "1500"
+        },
+        "network_policies": {
+          "github_api": {
+            "name": "github-api-readonly",
+            "endpoints": [
+              {
+                "host": "api.github.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "read-only"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/local/bin/python3.13"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/audit-full.yaml",
+      "yaml": "# Audit enforcement, the `full` access preset, endpoint flags and two\n# binaries.\nversion: 1\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/usr, /lib]\n  read_write: [/tmp]\nnetwork_policies:\n  gitlab:\n    endpoints:\n      - host: gitlab.example.com\n        port: 443\n        protocol: rest\n        enforcement: audit\n        access: full\n        allow_encoded_slash: true\n    binaries:\n      - path: /usr/bin/git\n      - path: /usr/local/bin/glab\n",
+      "upstream_policy_bytes": 124,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/usr",
+            "/lib"
+          ],
+          "read_write": [
+            "/tmp"
+          ]
+        },
+        "network_policies": {
+          "gitlab": {
+            "name": "gitlab",
+            "endpoints": [
+              {
+                "host": "gitlab.example.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "audit",
+                "access": "full",
+                "allow_encoded_slash": true
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/git"
+              },
+              {
+                "path": "/usr/local/bin/glab"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-allowed-ips.yaml",
+      "yaml": "# allowed_ips does not constrain a gateway alias: upstream dials the\n# gateway's address first.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: host.openshell.internal\n        port: 17670\n        allowed_ips: [\"10.0.0.0/8\"]\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 89,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "host.openshell.internal",
+                "port": 17670,
+                "allowed_ips": [
+                  "10.0.0.0/8"
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.openshell.internal:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-brace-label.yaml",
+      "yaml": "# Brace alternatives as a whole label.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: \"*.{openshell,docker}.internal\"\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 83,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "*.{openshell,docker}.internal",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "opa host.docker.internal:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-brace.yaml",
+      "yaml": "# Brace alternatives: upstream's policy engine expands them, so this rule\n# admits host.openshell.internal and host.docker.internal.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: \"h*.{openshell,docker}.internal\"\n        port: 17670\n        tls: skip\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 86,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "h*.{openshell,docker}.internal",
+                "port": 17670,
+                "tls": "skip"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "opa host.docker.internal:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-class.yaml",
+      "yaml": "# A character class, read by both of upstream's host matchers.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: \"*.[o]penshell.internal\"\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 76,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "*.[o]penshell.internal",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.openshell.internal:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-escape.yaml",
+      "yaml": "# A backslash escape, read by the policy engine's glob.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: '*.openshell.interna\\l'\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 75,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "*.openshell.interna\\l",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-hostless-public.yaml",
+      "yaml": "# A hostless endpoint with a public address.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - allowed_ips: [\"8.8.8.8\"]\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 61,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "port": 17670,
+                "allowed_ips": [
+                  "8.8.8.8"
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "opa host.containers.internal.:17670",
+        "opa host.containers.internal:17670",
+        "opa host.docker.internal.:17670",
+        "opa host.docker.internal:17670",
+        "opa host.openshell.internal.:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-hostless.yaml",
+      "yaml": "# A hostless endpoint matches every host name on its port; for a gateway\n# alias upstream dials the gateway before it applies allowed_ips.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - port: 17670\n        tls: skip\n        allowed_ips: [\"10.0.0.0/8\"]\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 66,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "port": 17670,
+                "tls": "skip",
+                "allowed_ips": [
+                  "10.0.0.0/8"
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "opa host.containers.internal.:17670",
+        "opa host.containers.internal:17670",
+        "opa host.docker.internal.:17670",
+        "opa host.docker.internal:17670",
+        "opa host.openshell.internal.:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-middle-wildcard.yaml",
+      "yaml": "# A '*' label after the first.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: \"host.*.internal\"\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 69,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "host.*.internal",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.containers.internal:17670",
+        "dns host.docker.internal:17670",
+        "dns host.openshell.internal:17670",
+        "opa host.containers.internal:17670",
+        "opa host.docker.internal:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-partial-label.yaml",
+      "yaml": "# A '*' inside a label.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: \"ho*t.openshell.internal\"\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 77,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "ho*t.openshell.internal",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.openshell.internal:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-question.yaml",
+      "yaml": "# No '*', so the policy engine compares it literally, but policy DNS reads\n# '?' as a wildcard.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: \"h?st.openshell.internal\"\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 77,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "h?st.openshell.internal",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-recursive.yaml",
+      "yaml": "# A recursive wildcard over one alias's domain.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: \"**.openshell.internal\"\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 75,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "**.openshell.internal",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.openshell.internal:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-trailing-dot.yaml",
+      "yaml": "# Case and one trailing dot do not change the destination.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: HOST.OpenShell.Internal.\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 78,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "HOST.OpenShell.Internal.",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.openshell.internal:17670",
+        "opa host.openshell.internal.:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-alias-wildcard.yaml",
+      "yaml": "# A first-label wildcard over an alias's domain, in any case.\nversion: 1\nnetwork_policies:\n  gateway:\n    endpoints:\n      - host: \"*.OpenShell.Internal\"\n        port: 17670\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 74,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gateway": {
+            "name": "gateway",
+            "endpoints": [
+              {
+                "host": "*.OpenShell.Internal",
+                "port": 17670
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.openshell.internal:17670",
+        "opa host.openshell.internal:17670"
+      ]
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/cvm-hosts-allowed.yaml",
+      "yaml": "# Host forms the deploy checks accept; upstream admits no gateway alias for\n# any of them.\nversion: 1\nnetwork_policies:\n  hosts:\n    endpoints:\n      - host: \"*.svc.internal\"\n        port: 8001\n      - host: \"**.example.com\"\n        port: 8002\n      - host: API.Example.com.\n        port: 8003\n      - host: host.openshell.internal.example.com\n        port: 8004\n      - host: 10.0.0.5\n        port: 8005\n      - host: api_v2.example.com\n        port: 8006\n        allowed_ips: [\"10.0.0.0/8\"]\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 222,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "hosts": {
+            "name": "hosts",
+            "endpoints": [
+              {
+                "host": "*.svc.internal",
+                "port": 8001
+              },
+              {
+                "host": "**.example.com",
+                "port": 8002
+              },
+              {
+                "host": "API.Example.com.",
+                "port": 8003
+              },
+              {
+                "host": "host.openshell.internal.example.com",
+                "port": 8004
+              },
+              {
+                "host": "10.0.0.5",
+                "port": 8005
+              },
+              {
+                "host": "api_v2.example.com",
+                "port": 8006,
+                "allowed_ips": [
+                  "10.0.0.0/8"
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/empty-sections.yaml",
+      "yaml": "# Empty process and landlock sections and no network policies.\nversion: 1\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/usr]\nlandlock: {}\nprocess: {}\n",
+      "upstream_policy_bytes": 29,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/usr"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/endpoint-flags.yaml",
+      "yaml": "# Endpoint flags and allowed IPs.\nversion: 1\nnetwork_policies:\n  internal:\n    endpoints:\n      - host: api.internal.example\n        port: 8443\n        protocol: rest\n        enforcement: enforce\n        access: read-write\n        allowed_ips: [\"10.0.0.0/8\"]\n        allow_encoded_slash: true\n        request_body_credential_rewrite: true\n        websocket_credential_rewrite: true\n    binaries:\n      - path: /usr/bin/node\n",
+      "upstream_policy_bytes": 104,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "internal": {
+            "name": "internal",
+            "endpoints": [
+              {
+                "host": "api.internal.example",
+                "port": 8443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "read-write",
+                "allowed_ips": [
+                  "10.0.0.0/8"
+                ],
+                "allow_encoded_slash": true,
+                "websocket_credential_rewrite": true,
+                "request_body_credential_rewrite": true
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/node"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/graphql-persisted.yaml",
+      "yaml": "# GraphQL persisted queries.\nversion: 1\nnetwork_policies:\n  gql:\n    endpoints:\n      - host: api.example.com\n        port: 443\n        path: /graphql\n        protocol: graphql\n        enforcement: enforce\n        persisted_queries: allow_registered\n        graphql_persisted_queries:\n          abc123:\n            operation_type: query\n            operation_name: Viewer\n            fields: [viewer]\n        rules:\n          - allow:\n              operation_type: query\n    binaries:\n      - path: /usr/bin/gh\n",
+      "upstream_policy_bytes": 144,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gql": {
+            "name": "gql",
+            "endpoints": [
+              {
+                "host": "api.example.com",
+                "path": "/graphql",
+                "port": 443,
+                "protocol": "graphql",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "operation_type": "query"
+                    }
+                  }
+                ],
+                "persisted_queries": "allow_registered",
+                "graphql_persisted_queries": {
+                  "abc123": {
+                    "operation_type": "query",
+                    "operation_name": "Viewer",
+                    "fields": [
+                      "viewer"
+                    ]
+                  }
+                }
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/gh"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/graphql.yaml",
+      "yaml": "# A GraphQL endpoint with an operation rule and a body limit.\nversion: 1\nnetwork_policies:\n  github_graphql:\n    name: github-graphql\n    endpoints:\n      - host: api.github.com\n        port: 443\n        path: /graphql\n        protocol: graphql\n        enforcement: enforce\n        graphql_max_body_bytes: 65536\n        rules:\n          - allow:\n              operation_type: query\n              fields: [viewer]\n    binaries:\n      - path: /usr/bin/gh\n",
+      "upstream_policy_bytes": 122,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "github_graphql": {
+            "name": "github-graphql",
+            "endpoints": [
+              {
+                "host": "api.github.com",
+                "path": "/graphql",
+                "port": 443,
+                "protocol": "graphql",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "operation_type": "query",
+                      "fields": [
+                        "viewer"
+                      ]
+                    }
+                  }
+                ],
+                "graphql_max_body_bytes": 65536
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/gh"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/mcp.yaml",
+      "yaml": "# An MCP endpoint: outside the subset the verifier compares (its conversion\n# materializes and reorders MCP options).\nversion: 1\nnetwork_policies:\n  tools:\n    endpoints:\n      - host: mcp.example.com\n        port: 443\n        protocol: mcp\n        enforcement: enforce\n        rules:\n          - allow:\n              tool: search\n    binaries:\n      - path: /usr/bin/agent\n",
+      "upstream_policy_bytes": 108,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "tools": {
+            "name": "tools",
+            "endpoints": [
+              {
+                "host": "mcp.example.com",
+                "port": 443,
+                "protocol": "mcp",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "tool": "search"
+                    }
+                  }
+                ],
+                "mcp": {
+                  "versions": [
+                    "2025-11-25"
+                  ]
+                }
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/agent"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_runtime_error": "L7 policy validation failed: invalid L7 policy configuration"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/middleware.yaml",
+      "yaml": "# Network middlewares: an entry with a display name, an order, fail_open and\n# string, list, boolean, null and nested config values; an entry without a\n# name (it defaults to the key) that attaches the built-in openshell/regex.\nversion: 1\nnetwork_middlewares:\n  guard-requests:\n    name: Guard requests\n    middleware: content-guard\n    order: 10\n    on_error: fail_open\n    endpoints:\n      include: [api.example.com]\n      exclude: [static.example.com]\n    config:\n      mode: redact\n      terms: [prototype-secret, internal-only]\n      replacement: \"[FILTERED]\"\n      strict: true\n      note: null\n      nested:\n        level: high\n  redactor:\n    middleware: openshell/regex\n    order: 20\n    endpoints:\n      include: [\"*.example.com\"]\n    config:\n      mode: redact\nnetwork_policies:\n  api:\n    endpoints:\n      - host: api.example.com\n        port: 443\n        protocol: rest\n        access: read-only\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 409,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "api": {
+            "name": "api",
+            "endpoints": [
+              {
+                "host": "api.example.com",
+                "port": 443,
+                "protocol": "rest",
+                "access": "read-only"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        },
+        "network_middlewares": {
+          "guard-requests": {
+            "name": "Guard requests",
+            "middleware": "content-guard",
+            "order": 10,
+            "config": {
+              "mode": "redact",
+              "nested": {
+                "level": "high"
+              },
+              "note": null,
+              "replacement": "[FILTERED]",
+              "strict": true,
+              "terms": [
+                "prototype-secret",
+                "internal-only"
+              ]
+            },
+            "on_error": "fail_open",
+            "endpoints": {
+              "include": [
+                "api.example.com"
+              ],
+              "exclude": [
+                "static.example.com"
+              ]
+            }
+          },
+          "redactor": {
+            "name": "redactor",
+            "middleware": "openshell/regex",
+            "order": 20,
+            "config": {
+              "mode": "redact"
+            },
+            "endpoints": {
+              "include": [
+                "*.example.com"
+              ]
+            }
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/minimal-network.yaml",
+      "yaml": "# No rule name (it defaults to the key), a one-element `ports` list (rendered\n# as `port`), no filesystem, landlock or process section.\nversion: 1\nnetwork_policies:\n  pypi:\n    endpoints:\n      - host: pypi.org\n        ports: [443]\n        protocol: rest\n        access: read-only\n    binaries:\n      - path: /usr/bin/pip\n",
+      "upstream_policy_bytes": 61,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "pypi": {
+            "name": "pypi",
+            "endpoints": [
+              {
+                "host": "pypi.org",
+                "port": 443,
+                "protocol": "rest",
+                "access": "read-only"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/pip"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/query-matchers.yaml",
+      "yaml": "# Query matchers in allow and deny rules: a glob, alternatives, and matchers\n# with no alternatives (`{any: []}` and `{}`), which upstream renders as \"\".\nversion: 1\nnetwork_policies:\n  search:\n    endpoints:\n      - host: search.example.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        rules:\n          - allow:\n              method: GET\n              path: /search\n              query:\n                q: \"*\"\n                lang: {any: [\"en\", \"de\"]}\n                empty_any: {any: []}\n                empty: {}\n        deny_rules:\n          - method: GET\n            path: /search\n            query:\n              debug: {any: []}\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 172,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "search": {
+            "name": "search",
+            "endpoints": [
+              {
+                "host": "search.example.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/search",
+                      "query": {
+                        "empty": "",
+                        "empty_any": "",
+                        "lang": {
+                          "any": [
+                            "en",
+                            "de"
+                          ]
+                        },
+                        "q": "*"
+                      }
+                    }
+                  }
+                ],
+                "deny_rules": [
+                  {
+                    "method": "GET",
+                    "path": "/search",
+                    "query": {
+                      "debug": ""
+                    }
+                  }
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_runtime_error": "L7 policy validation failed: invalid L7 policy configuration; invalid L7 policy configuration; invalid L7 policy configuration"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-ambiguous-endpoints.yaml",
+      "yaml": "# Two endpoints that can authorize the same connection disagree on TLS\n# inspection: the gateway refuses the policy at sandbox create (endpoint\n# ambiguity), after the conversion succeeds.\nversion: 1\nnetwork_policies:\n  inspected:\n    endpoints:\n      - host: api.example.com\n        port: 443\n  raw:\n    endpoints:\n      - host: \"*.example.com\"\n        port: 443\n        tls: skip\n",
+      "upstream_policy_bytes": 94,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "inspected": {
+            "name": "inspected",
+            "endpoints": [
+              {
+                "host": "api.example.com",
+                "port": 443
+              }
+            ]
+          },
+          "raw": {
+            "name": "raw",
+            "endpoints": [
+              {
+                "host": "*.example.com",
+                "port": 443,
+                "tls": "skip"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_create_error": "network endpoint ambiguity: network policies 'inspected' endpoint[0] (api.example.com:443) and 'raw' endpoint[0] (*.example.com:443) overlap on port(s) 443 with conflicting metadata: tls=0 vs 1",
+      "upstream_runtime_error": "network endpoint ambiguity validation failed: ambiguous network endpoint selectors"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-endpoint-host.yaml",
+      "yaml": "# A wildcard over a top-level domain is refused.\nversion: 1\nnetwork_policies:\n  any-com:\n    endpoints:\n      - host: \"*.com\"\n        port: 443\n",
+      "upstream_policy_bytes": 40,
+      "upstream_error": "sandbox policy validation failed; network policy 'any-com': TLD wildcard '*.com' is not allowed; use subdomain wildcards like '*.example.com' instead"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-endpoint-tls.yaml",
+      "yaml": "# Only `skip` may be written for tls; the CLI refuses the deprecated modes\n# when it converts the policy.\nversion: 1\nnetwork_policies:\n  api:\n    endpoints:\n      - host: api.example.com\n        port: 443\n        tls: terminate\n",
+      "upstream_error": "  × network policy 'api': endpoint 0: unknown tls value 'terminate'; omit the\n  │ field to keep automatic TLS termination\n"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-filesystem-paths.yaml",
+      "yaml": "# Filesystem paths must be absolute without `..`, and `/` is never writable.\nversion: 1\nfilesystem_policy:\n  include_workdir: true\n  read_only: [usr, /etc/../root]\n  read_write: [/]\n",
+      "upstream_policy_bytes": 28,
+      "upstream_error": "sandbox policy validation failed; path must be absolute (start with '/'): usr; path contains '..' traversal component: /etc/../root; read-write path is overly broad: /"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-l7-rules.yaml",
+      "yaml": "# L7 rules and an access preset are mutually exclusive.\nversion: 1\nnetwork_policies:\n  api:\n    endpoints:\n      - host: api.example.com\n        port: 443\n        protocol: rest\n        access: read-only\n        rules:\n          - allow:\n              method: POST\n              path: /x\n",
+      "upstream_policy_bytes": 64,
+      "upstream_error": "sandbox policy validation failed; network policy 'api': endpoint 0 has invalid L7 configuration: rules and access are mutually exclusive"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-process-identity.yaml",
+      "yaml": "# The process identity must be `sandbox` or a non-root numeric ID.\nversion: 1\nprocess:\n  run_as_user: \"0\"\n  run_as_group: root\n",
+      "upstream_policy_bytes": 13,
+      "upstream_error": "sandbox policy validation failed; run_as_user must be 'sandbox' or a numeric UID/GID in range [1, 4294967294], got '0'; run_as_group must be 'sandbox' or a numeric UID/GID in range [1, 4294967294], got 'root'"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-runtime-graphql.yaml",
+      "yaml": "# A GraphQL persisted query without fields: the gateway accepts it, the\n# supervisor's policy load refuses an empty field list.\nversion: 1\nnetwork_policies:\n  gql:\n    endpoints:\n      - host: api.example.com\n        port: 443\n        protocol: graphql\n        persisted_queries: allow_registered\n        graphql_persisted_queries:\n          abc123:\n            operation_type: query\n        rules:\n          - allow:\n              operation_type: query\n",
+      "upstream_policy_bytes": 99,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "gql": {
+            "name": "gql",
+            "endpoints": [
+              {
+                "host": "api.example.com",
+                "port": 443,
+                "protocol": "graphql",
+                "rules": [
+                  {
+                    "allow": {
+                      "operation_type": "query"
+                    }
+                  }
+                ],
+                "persisted_queries": "allow_registered",
+                "graphql_persisted_queries": {
+                  "abc123": {
+                    "operation_type": "query"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "upstream_runtime_error": "L7 policy validation failed: invalid L7 policy configuration"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-runtime-host-wildcard.yaml",
+      "yaml": "# The gateway accepts a wildcard over the last label, but the supervisor\n# refuses it as a top-level-domain wildcard when it loads the policy, so the\n# sandbox never starts.\nversion: 1\nnetwork_policies:\n  api:\n    endpoints:\n      - host: \"api.*\"\n        port: 443\n",
+      "upstream_policy_bytes": 32,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "api": {
+            "name": "api",
+            "endpoints": [
+              {
+                "host": "api.*",
+                "port": 443
+              }
+            ]
+          }
+        }
+      },
+      "upstream_runtime_error": "L7 policy validation failed: invalid L7 policy configuration"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-runtime-rules.yaml",
+      "yaml": "# A REST rule that selects only GraphQL fields: the gateway counts `fields`\n# as an allow clause, the supervisor does not and refuses the rule as one\n# that denies all traffic.\nversion: 1\nnetwork_policies:\n  api:\n    endpoints:\n      - host: api.example.com\n        port: 443\n        protocol: rest\n        rules:\n          - allow:\n              fields: [viewer]\n",
+      "upstream_policy_bytes": 60,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "api": {
+            "name": "api",
+            "endpoints": [
+              {
+                "host": "api.example.com",
+                "port": 443,
+                "protocol": "rest",
+                "rules": [
+                  {
+                    "allow": {
+                      "fields": [
+                        "viewer"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "upstream_runtime_error": "L7 policy validation failed: invalid L7 policy configuration"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-runtime-tcp-signing.yaml",
+      "yaml": "# signing_service on an explicit TCP endpoint: the gateway accepts it, the\n# supervisor refuses it as an L7-only field.\nversion: 1\nnetwork_policies:\n  redis:\n    endpoints:\n      - host: redis.example.com\n        port: 6379\n        protocol: tcp\n        signing_service: s3\n",
+      "upstream_policy_bytes": 58,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "redis": {
+            "name": "redis",
+            "endpoints": [
+              {
+                "host": "redis.example.com",
+                "port": 6379,
+                "protocol": "tcp",
+                "signing_service": "s3"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_runtime_error": "L7 policy validation failed: invalid L7 policy configuration"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-runtime-websocket.yaml",
+      "yaml": "# A WebSocket rule mixing transport (method) and GraphQL (operation_type)\n# selectors: accepted by the gateway, refused by the supervisor.\nversion: 1\nnetwork_policies:\n  ws:\n    endpoints:\n      - host: api.example.com\n        port: 443\n        protocol: websocket\n        rules:\n          - allow:\n              method: GET\n              operation_type: query\n",
+      "upstream_policy_bytes": 67,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "ws": {
+            "name": "ws",
+            "endpoints": [
+              {
+                "host": "api.example.com",
+                "port": 443,
+                "protocol": "websocket",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "operation_type": "query"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "upstream_runtime_error": "L7 policy validation failed: invalid L7 policy configuration"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/reject-tcp-host.yaml",
+      "yaml": "# An explicit TCP endpoint needs a DNS host name, not an IP literal.\nversion: 1\nnetwork_policies:\n  redis:\n    endpoints:\n      - host: 10.0.0.5\n        port: 6379\n        protocol: tcp\n",
+      "upstream_policy_bytes": 44,
+      "upstream_error": "sandbox policy validation failed; network policy 'redis': protocol tcp endpoint '10.0.0.5' must use a DNS hostname, not an IP literal; direct IP connections bypass policy DNS and are blocked"
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/rules-and-ports.yaml",
+      "yaml": "# L7 allow and deny rules with query matchers, several ports, a raw TCP\n# endpoint with `tls: skip`, explicit sections throughout.\nversion: 1\nfilesystem_policy:\n  include_workdir: false\n  read_only: [/usr, /etc]\n  read_write: [/work]\nlandlock:\n  compatibility: best_effort\nprocess:\n  run_as_user: \"1000\"\n  run_as_group: \"1000\"\nnetwork_policies:\n  api:\n    name: example-api\n    endpoints:\n      - host: api.example.com\n        ports: [443, 8443]\n        protocol: rest\n        enforcement: enforce\n        rules:\n          - allow:\n              method: GET\n              path: \"/v1/**\"\n              query:\n                repo: \"NVIDIA/*\"\n                tag:\n                  any: [\"a*\", \"b*\"]\n          - allow:\n              method: POST\n              path: /v1/items\n        deny_rules:\n          - method: DELETE\n            path: \"/**\"\n    binaries:\n      - path: /usr/bin/curl\n  database:\n    endpoints:\n      - host: db.example.com\n        port: 5432\n        tls: skip\n    binaries:\n      - path: /usr/bin/psql\n",
+      "upstream_policy_bytes": 287,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": false,
+          "read_only": [
+            "/usr",
+            "/etc"
+          ],
+          "read_write": [
+            "/work"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        },
+        "process": {
+          "run_as_user": "1000",
+          "run_as_group": "1000"
+        },
+        "network_policies": {
+          "api": {
+            "name": "example-api",
+            "endpoints": [
+              {
+                "host": "api.example.com",
+                "ports": [
+                  443,
+                  8443
+                ],
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/v1/**",
+                      "query": {
+                        "repo": "NVIDIA/*",
+                        "tag": {
+                          "any": [
+                            "a*",
+                            "b*"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "allow": {
+                      "method": "POST",
+                      "path": "/v1/items"
+                    }
+                  }
+                ],
+                "deny_rules": [
+                  {
+                    "method": "DELETE",
+                    "path": "/**"
+                  }
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          },
+          "database": {
+            "name": "database",
+            "endpoints": [
+              {
+                "host": "db.example.com",
+                "port": 5432,
+                "tls": "skip"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/psql"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "vopenshell:tests/fixtures/policy/tls-skip-request-checks.yaml",
+      "yaml": "# Upstream accepts `tls: skip` on endpoints that also ask for request\n# checks (its supervisor only warns, and only on port 443), but relays every\n# CONNECT tunnel to a `tls: skip` endpoint as raw bytes, so their protocol,\n# access, rules, deny_rules and enforcement do not apply to HTTPS traffic.\n# The deploy checks refuse each of these endpoints.\nversion: 1\nnetwork_policies:\n  skipped:\n    endpoints:\n      - host: api.example.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: read-only\n        tls: skip\n      - host: rules.example.com\n        port: 8443\n        protocol: rest\n        enforcement: enforce\n        rules:\n          - allow:\n              method: GET\n              path: \"/v1/**\"\n        deny_rules:\n          - method: GET\n            path: \"/v1/admin/**\"\n        tls: skip\n      - host: ws.example.com\n        port: 443\n        protocol: websocket\n        rules:\n          - allow:\n              method: GET\n              path: /ws\n        tls: skip\n      - host: graphql.example.com\n        port: 443\n        path: /graphql\n        protocol: graphql\n        enforcement: enforce\n        rules:\n          - allow:\n              operation_type: query\n              fields: [viewer]\n        tls: skip\n      - host: audit.example.com\n        port: 443\n        enforcement: audit\n        tls: skip\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 313,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "skipped": {
+            "name": "skipped",
+            "endpoints": [
+              {
+                "host": "api.example.com",
+                "port": 443,
+                "protocol": "rest",
+                "tls": "skip",
+                "enforcement": "enforce",
+                "access": "read-only"
+              },
+              {
+                "host": "rules.example.com",
+                "port": 8443,
+                "protocol": "rest",
+                "tls": "skip",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/v1/**"
+                    }
+                  }
+                ],
+                "deny_rules": [
+                  {
+                    "method": "GET",
+                    "path": "/v1/admin/**"
+                  }
+                ]
+              },
+              {
+                "host": "ws.example.com",
+                "port": 443,
+                "protocol": "websocket",
+                "tls": "skip",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/ws"
+                    }
+                  }
+                ]
+              },
+              {
+                "host": "graphql.example.com",
+                "path": "/graphql",
+                "port": 443,
+                "protocol": "graphql",
+                "tls": "skip",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "operation_type": "query",
+                      "fields": [
+                        "viewer"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "host": "audit.example.com",
+                "port": 443,
+                "tls": "skip",
+                "enforcement": "audit"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:examples/sandbox-policy-quickstart/policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\n# Allow curl to read from the GitHub REST API.\n# POST, PUT, PATCH, and DELETE are blocked by the \"read-only\" preset.\n#\n# This is a complete policy for starting a new sandbox:\n#   openshell sandbox create --name demo --policy policy.yaml\n# To add the same rule to a running sandbox, use `openshell policy update` as\n# shown in README.md. `openshell policy set` replaces the entire policy and is\n# rejected if the file drops a filesystem path the running sandbox already has.\n\nversion: 1\n\n# Filesystem and Landlock settings that cover the restrictive default policy.\n# Process identity is omitted so the active compute driver can select it.\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]\n  read_write: [/sandbox, /tmp, /dev/null]\nlandlock:\n  compatibility: best_effort\n\nnetwork_policies:\n  github_api:\n    name: github-api-readonly\n    endpoints:\n      - host: api.github.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: read-only\n    binaries:\n      - { path: /usr/bin/curl }\n",
+      "upstream_policy_bytes": 198,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/bin",
+            "/usr",
+            "/lib",
+            "/proc",
+            "/dev/urandom",
+            "/app",
+            "/etc",
+            "/var/log"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        },
+        "network_policies": {
+          "github_api": {
+            "name": "github-api-readonly",
+            "endpoints": [
+              {
+                "host": "api.github.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "read-only"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:examples/local-inference/sandbox-policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only:\n  - /usr\n  - /lib\n  - /etc\n  - /app\n  - /var/log\n  - /proc/self\n  - /dev/urandom\n  read_write:\n  - /sandbox\n  - /tmp\n  - /dev/null\n\nlandlock:\n  compatibility: best_effort\n\n# Allow PyPI access so pip can install dependencies inside the sandbox.\nnetwork_policies:\n  pypi:\n    name: PyPI\n    endpoints:\n      - { host: pypi.org, port: 443 }\n      - { host: files.pythonhosted.org, port: 443 }\n    binaries:\n      - path: /usr/bin/python3.13\n",
+      "upstream_policy_bytes": 199,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/usr",
+            "/lib",
+            "/etc",
+            "/app",
+            "/var/log",
+            "/proc/self",
+            "/dev/urandom"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        },
+        "network_policies": {
+          "pypi": {
+            "name": "PyPI",
+            "endpoints": [
+              {
+                "host": "pypi.org",
+                "port": 443
+              },
+              {
+                "host": "files.pythonhosted.org",
+                "port": 443
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/python3.13"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:examples/transparent-tcp-redis/policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]\n  read_write: [/sandbox, /tmp, /dev/null]\nlandlock:\n  compatibility: best_effort\n\nnetwork_policies:\n  redis:\n    name: redis-native-tcp\n    endpoints:\n      - host: redis.openshell.demo\n        port: 6379\n        protocol: tcp\n        allowed_ips:\n          - 10.0.0.0/8\n          - 172.16.0.0/12\n          - 192.168.0.0/16\n    binaries:\n      - { path: \"/**\" }\n",
+      "upstream_policy_bytes": 218,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/usr",
+            "/lib",
+            "/proc",
+            "/dev/urandom",
+            "/app",
+            "/etc",
+            "/var/log"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        },
+        "network_policies": {
+          "redis": {
+            "name": "redis-native-tcp",
+            "endpoints": [
+              {
+                "host": "redis.openshell.demo",
+                "port": 6379,
+                "protocol": "tcp",
+                "allowed_ips": [
+                  "10.0.0.0/8",
+                  "172.16.0.0/12",
+                  "192.168.0.0/16"
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/**"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:examples/jupyter-sandbox/policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/opt, /usr, /lib, /proc, /dev/urandom, /etc, /var/log]\n  read_write: [/home/jovyan, /tmp, /dev/null]\n\nlandlock:\n  compatibility: best_effort\n\nprocess:\n  run_as_user: jovyan\n  run_as_group: users\n\n# The Jupyter service is exposed inbound through the gateway. The notebook\n# does not need outbound network access for this demonstration.\nnetwork_policies: {}\n",
+      "upstream_policy_bytes": 124,
+      "upstream_error": "sandbox policy validation failed; run_as_user must be 'sandbox' or a numeric UID/GID in range [1, 4294967294], got 'jovyan'; run_as_group must be 'sandbox' or a numeric UID/GID in range [1, 4294967294], got 'users'"
+    },
+    {
+      "name": "openshell:examples/policy-advisor/sandbox-policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\n# Restrictive sandbox policy: only Anthropic API is allowed.\n# All other outbound connections are blocked by the proxy.\n# Use the Policy Advisor to approve recommendations and unlock access.\n\nversion: 1\n\nnetwork_policies:\n  anthropic:\n    name: Anthropic API\n    endpoints:\n      - { host: api.anthropic.com, port: 443 }\n",
+      "upstream_policy_bytes": 60,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "anthropic": {
+            "name": "Anthropic API",
+            "endpoints": [
+              {
+                "host": "api.anthropic.com",
+                "port": 443
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:examples/governance-interceptor/policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]\n  read_write: [/sandbox, /tmp, /dev/null]\n\nlandlock:\n  compatibility: best_effort\n\nnetwork_policies:\n  my_api:\n    name: my-api\n    endpoints:\n      - host: api-1.example.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: full\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 178,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/usr",
+            "/lib",
+            "/proc",
+            "/dev/urandom",
+            "/app",
+            "/etc",
+            "/var/log"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        },
+        "network_policies": {
+          "my_api": {
+            "name": "my-api",
+            "endpoints": [
+              {
+                "host": "api-1.example.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "full"
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:examples/supervisor-middleware-content-guard/policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\nversion: 1\n\nnetwork_middlewares:\n  prototype-content-guard:\n    name: Prototype content guard\n    middleware: content-guard-example\n    order: 10\n    config:\n      mode: redact\n      terms:\n        - prototype-secret\n        - internal-only\n      replacement: \"[FILTERED]\"\n    on_error: fail_closed\n    endpoints:\n      include:\n        - httpbin.org\n        - host.openshell.internal\n\nnetwork_policies:\n  httpbin:\n    name: httpbin\n    endpoints:\n      - host: httpbin.org\n        port: 443\n        protocol: rest\n        rules:\n          - allow:\n              method: POST\n              path: /anything\n    binaries:\n      - path: /usr/bin/curl\n  httpbingo:\n    name: httpbingo\n    endpoints:\n      - host: httpbingo.org\n        port: 443\n        protocol: rest\n        rules:\n          - allow:\n              method: POST\n              path: /anything\n    binaries:\n      - path: /usr/bin/curl\n  guard-responses:\n    name: Guard responses\n    endpoints:\n      - host: host.openshell.internal\n        port: 18081\n        protocol: rest\n        rules:\n          - allow:\n              method: GET\n              path: /clean\n          - allow:\n              method: GET\n              path: /sensitive\n    binaries:\n      - path: /usr/bin/curl\n",
+      "upstream_policy_bytes": 553,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "guard-responses": {
+            "name": "Guard responses",
+            "endpoints": [
+              {
+                "host": "host.openshell.internal",
+                "port": 18081,
+                "protocol": "rest",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/clean"
+                    }
+                  },
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/sensitive"
+                    }
+                  }
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          },
+          "httpbin": {
+            "name": "httpbin",
+            "endpoints": [
+              {
+                "host": "httpbin.org",
+                "port": 443,
+                "protocol": "rest",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "POST",
+                      "path": "/anything"
+                    }
+                  }
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          },
+          "httpbingo": {
+            "name": "httpbingo",
+            "endpoints": [
+              {
+                "host": "httpbingo.org",
+                "port": 443,
+                "protocol": "rest",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "POST",
+                      "path": "/anything"
+                    }
+                  }
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/curl"
+              }
+            ]
+          }
+        },
+        "network_middlewares": {
+          "prototype-content-guard": {
+            "name": "Prototype content guard",
+            "middleware": "content-guard-example",
+            "order": 10,
+            "config": {
+              "mode": "redact",
+              "replacement": "[FILTERED]",
+              "terms": [
+                "prototype-secret",
+                "internal-only"
+              ]
+            },
+            "on_error": "fail_closed",
+            "endpoints": {
+              "include": [
+                "httpbin.org",
+                "host.openshell.internal"
+              ]
+            }
+          }
+        }
+      },
+      "upstream_gateway_alias": [
+        "dns host.openshell.internal:18081",
+        "opa host.openshell.internal:18081"
+      ]
+    },
+    {
+      "name": "openshell:scripts/agents/gator/policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]\n  read_write: [/sandbox, /tmp, /dev/null]\n\nlandlock:\n  compatibility: best_effort\n\nprocess:\n  run_as_user: sandbox\n  run_as_group: sandbox\n\nnetwork_policies: {}\n",
+      "upstream_policy_bytes": 123,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/usr",
+            "/lib",
+            "/proc",
+            "/dev/urandom",
+            "/app",
+            "/etc",
+            "/var/log"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        },
+        "process": {
+          "run_as_user": "sandbox",
+          "run_as_group": "sandbox"
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:crates/openshell-supervisor-network/testdata/sandbox-policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\n# Minimal sandbox policy fixture for OPA engine tests.\n# Covers the network policies, filesystem, and process config\n# exercised by opa.rs unit tests.\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only:\n    - /usr\n    - /lib\n    - /proc\n    - /dev/urandom\n    - /app\n    - /etc\n    - /var/log\n  read_write:\n    - /sandbox\n    - /tmp\n    - /dev/null\n\nlandlock:\n  compatibility: best_effort\n\nprocess:\n  run_as_user: sandbox\n  run_as_group: sandbox\n\nnetwork_policies:\n  claude_code:\n    name: claude_code\n    endpoints:\n      - { host: api.anthropic.com, port: 443 }\n      - { host: statsig.anthropic.com, port: 443 }\n    binaries:\n      - { path: /usr/local/bin/claude }\n      - { path: /usr/bin/node }\n\n  github_ssh_over_https:\n    name: github-ssh-over-https\n    endpoints:\n      - host: github.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        rules:\n          - allow:\n              method: GET\n              path: \"/**/info/refs*\"\n          - allow:\n              method: POST\n              path: \"/**/git-upload-pack\"\n    binaries:\n      - { path: /usr/bin/git }\n\n  copilot:\n    name: copilot\n    endpoints:\n      - { host: github.com, port: 443 }\n      - { host: api.github.com, port: 443 }\n      - { host: api.githubcopilot.com, port: 443 }\n      - { host: api.individual.githubcopilot.com, port: 443 }\n      - { host: api.business.githubcopilot.com, port: 443 }\n      - { host: api.enterprise.githubcopilot.com, port: 443 }\n      - { host: copilot-proxy.githubusercontent.com, port: 443 }\n      - { host: copilot-telemetry.githubusercontent.com, port: 443 }\n      - { host: default.exp-tas.com, port: 443 }\n      - { host: origin-tracker.githubusercontent.com, port: 443 }\n      - { host: release-assets.githubusercontent.com, port: 443 }\n    binaries:\n      - { path: \"/usr/lib/node_modules/@github/copilot/node_modules/@github/**/copilot\" }\n      - { path: /usr/local/bin/copilot }\n      - { path: \"/home/*/.local/bin/copilot\" }\n      - { path: /usr/bin/node }\n\n  gitlab:\n    name: gitlab\n    endpoints:\n      - { host: gitlab.com, port: 443 }\n    binaries:\n      - { path: /usr/bin/glab }\n",
+      "upstream_policy_bytes": 1061,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/usr",
+            "/lib",
+            "/proc",
+            "/dev/urandom",
+            "/app",
+            "/etc",
+            "/var/log"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        },
+        "process": {
+          "run_as_user": "sandbox",
+          "run_as_group": "sandbox"
+        },
+        "network_policies": {
+          "claude_code": {
+            "name": "claude_code",
+            "endpoints": [
+              {
+                "host": "api.anthropic.com",
+                "port": 443
+              },
+              {
+                "host": "statsig.anthropic.com",
+                "port": 443
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/local/bin/claude"
+              },
+              {
+                "path": "/usr/bin/node"
+              }
+            ]
+          },
+          "copilot": {
+            "name": "copilot",
+            "endpoints": [
+              {
+                "host": "github.com",
+                "port": 443
+              },
+              {
+                "host": "api.github.com",
+                "port": 443
+              },
+              {
+                "host": "api.githubcopilot.com",
+                "port": 443
+              },
+              {
+                "host": "api.individual.githubcopilot.com",
+                "port": 443
+              },
+              {
+                "host": "api.business.githubcopilot.com",
+                "port": 443
+              },
+              {
+                "host": "api.enterprise.githubcopilot.com",
+                "port": 443
+              },
+              {
+                "host": "copilot-proxy.githubusercontent.com",
+                "port": 443
+              },
+              {
+                "host": "copilot-telemetry.githubusercontent.com",
+                "port": 443
+              },
+              {
+                "host": "default.exp-tas.com",
+                "port": 443
+              },
+              {
+                "host": "origin-tracker.githubusercontent.com",
+                "port": 443
+              },
+              {
+                "host": "release-assets.githubusercontent.com",
+                "port": 443
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/lib/node_modules/@github/copilot/node_modules/@github/**/copilot"
+              },
+              {
+                "path": "/usr/local/bin/copilot"
+              },
+              {
+                "path": "/home/*/.local/bin/copilot"
+              },
+              {
+                "path": "/usr/bin/node"
+              }
+            ]
+          },
+          "github_ssh_over_https": {
+            "name": "github-ssh-over-https",
+            "endpoints": [
+              {
+                "host": "github.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "GET",
+                      "path": "/**/info/refs*"
+                    }
+                  },
+                  {
+                    "allow": {
+                      "method": "POST",
+                      "path": "/**/git-upload-pack"
+                    }
+                  }
+                ]
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/git"
+              }
+            ]
+          },
+          "gitlab": {
+            "name": "gitlab",
+            "endpoints": [
+              {
+                "host": "gitlab.com",
+                "port": 443
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/glab"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:crates/openshell-prover/testdata/policy.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only:\n    - /usr\n    - /lib\n    - /proc\n    - /dev/urandom\n    - /app\n    - /etc\n    - /var/log\n  read_write:\n    - /sandbox\n    - /tmp\n    - /dev/null\n\nlandlock:\n  compatibility: best_effort\n\nprocess:\n  run_as_user: sandbox\n  run_as_group: sandbox\n\n# Intent: read-only GitHub access for the agent.\n# The REST API has L7 enforcement — only GET allowed.\n# github.com is included for git clone — \"it just needs connectivity.\"\nnetwork_policies:\n  github_api:\n    name: github-api\n    endpoints:\n      # REST API — L7 enforced, read-only\n      - host: api.github.com\n        port: 443\n        protocol: rest\n        enforcement: enforce\n        access: read-only\n      # github.com — for git clone.\n      # No protocol field — L4 only.\n      - host: github.com\n        port: 443\n    binaries:\n      - { path: /usr/local/bin/claude }\n      - { path: /usr/bin/git }\n      - { path: /usr/bin/curl }\n      - { path: /usr/bin/gh }\n      - { path: /sandbox/.uv/python/**/python3* }\n",
+      "upstream_policy_bytes": 317,
+      "upstream_json": {
+        "version": 1,
+        "filesystem_policy": {
+          "include_workdir": true,
+          "read_only": [
+            "/usr",
+            "/lib",
+            "/proc",
+            "/dev/urandom",
+            "/app",
+            "/etc",
+            "/var/log"
+          ],
+          "read_write": [
+            "/sandbox",
+            "/tmp",
+            "/dev/null"
+          ]
+        },
+        "landlock": {
+          "compatibility": "best_effort"
+        },
+        "process": {
+          "run_as_user": "sandbox",
+          "run_as_group": "sandbox"
+        },
+        "network_policies": {
+          "github_api": {
+            "name": "github-api",
+            "endpoints": [
+              {
+                "host": "api.github.com",
+                "port": 443,
+                "protocol": "rest",
+                "enforcement": "enforce",
+                "access": "read-only"
+              },
+              {
+                "host": "github.com",
+                "port": 443
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/local/bin/claude"
+              },
+              {
+                "path": "/usr/bin/git"
+              },
+              {
+                "path": "/usr/bin/curl"
+              },
+              {
+                "path": "/usr/bin/gh"
+              },
+              {
+                "path": "/sandbox/.uv/python/**/python3*"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:crates/openshell-policy/testdata/mcp-version-profiles.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\nversion: 1\n\nnetwork_policies:\n  versioned_mcp:\n    name: versioned_mcp\n    endpoints:\n      - host: mcp.example.com\n        port: 443\n        protocol: mcp\n        enforcement: enforce\n        mcp:\n          versions:\n            - \"2026-07-28\"\n            - \"2025-11-25\"\n            - \"2025-03-26\"\n            - \"2025-06-18\"\n        rules:\n          - allow:\n              method: initialize\n    binaries:\n      - path: /usr/bin/mcp-client\n",
+      "upstream_policy_bytes": 161,
+      "upstream_json": {
+        "version": 1,
+        "network_policies": {
+          "versioned_mcp": {
+            "name": "versioned_mcp",
+            "endpoints": [
+              {
+                "host": "mcp.example.com",
+                "port": 443,
+                "protocol": "mcp",
+                "enforcement": "enforce",
+                "rules": [
+                  {
+                    "allow": {
+                      "method": "initialize"
+                    }
+                  }
+                ],
+                "mcp": {
+                  "versions": [
+                    "2025-03-26",
+                    "2025-06-18",
+                    "2025-11-25",
+                    "2026-07-28"
+                  ]
+                }
+              }
+            ],
+            "binaries": [
+              {
+                "path": "/usr/bin/mcp-client"
+              }
+            ]
+          }
+        }
+      },
+      "upstream_gateway_alias": []
+    },
+    {
+      "name": "openshell:crates/openshell-driver-mxc/examples/demo.yaml",
+      "yaml": "# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.\n# SPDX-License-Identifier: Apache-2.0\n\n# demo.yaml — June 15 MXC filesystem-policy proof.\n#\n# Minimal filesystem policy granting the workload folder read-write. The granted\n# path must cover the per-sandbox command executable, working directory, and any\n# files that command reads or writes. ProcessContainer denies all ungranted paths.\n#\n# NOTE: the canonical OpenShell policy YAML key is `filesystem_policy`\n# (parsed by the `openshell-policy` crate into SandboxPolicy.filesystem), NOT\n# `filesystem`. The MXC driver's policy bridge then re-emits this under the\n# `filesystem_policy` key the embedded mapper expects.\nversion: 1\n\nfilesystem_policy:\n  include_workdir: false\n  read_only: []\n  read_write:\n    - \"C:/work/openshell-mxc-demo\"   # = OPENSHELL_MXC_SHARE_DIR (host-visible share)\n\n# No landlock, process, or network policy is present. MXC rejects every network\n# policy at create time until an enforcing egress path is available; it never\n# silently drops network rules.\n",
+      "upstream_policy_bytes": 32,
+      "upstream_error": "sandbox policy validation failed; path must be absolute (start with '/'): C:/work/openshell-mxc-demo"
+    }
+  ]
+}

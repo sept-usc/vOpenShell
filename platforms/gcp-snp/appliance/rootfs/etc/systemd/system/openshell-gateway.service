@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Upstream OpenShell gateway with the in-process Docker driver, bound to
+# 127.0.0.1:17670. It is not enabled at boot: vopenshell-guest-controller
+# writes /run/vopenshell/gateway.toml (per-boot PKI, explicit TLS and
+# gateway_jwt paths, immutable runtime images) and then starts this unit.
+# Do not order it after the controller: the controller starts it while the
+# controller itself is still running.
+#
+# Started once per boot and never reconfigured or restarted: the
+# gateway.toml whose SHA-256 GATEWAY_READY records is the one it runs with.
+# Its InvocationID is part of the `live` record; a crash is a FAULT.
+[Unit]
+Description=OpenShell gateway (configured by vopenshell-guest-controller)
+Documentation=https://github.com/NVIDIA/OpenShell
+Requires=docker.service vopenshell-images.service
+After=docker.service vopenshell-images.service
+AssertPathExists=/run/vopenshell/gateway.toml
+OnFailure=vopenshell-fault@%n.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/openshell-gateway --config /run/vopenshell/gateway.toml
+Restart=no
+UMask=0077
+StateDirectory=openshell
+StateDirectoryMode=0700
+Environment=OPENSHELL_DB_URL=sqlite:/var/lib/openshell/gateway.db?mode=rwc
+Environment=OPENSHELL_TELEMETRY_ENABLED=false
+Environment=HOME=/var/lib/openshell
+Environment=XDG_CONFIG_HOME=/var/lib/openshell/config
+Environment=XDG_STATE_HOME=/var/lib/openshell/state
+Environment=XDG_CACHE_HOME=/var/lib/openshell/cache
+PrivateTmp=yes
+ProtectHome=yes
+LimitCORE=0
+# The sandbox's processes, not this unit, are the OOM killer's victims
+# under memory pressure: losing this unit is a FAULT that powers off the
+# VM, while a process killed in the sandbox costs at most the workload.
+OOMScoreAdjust=-900

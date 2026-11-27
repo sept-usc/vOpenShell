@@ -1,0 +1,10 @@
+{
+  "name": "vopenshell-pi-agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pins the Pi coding agent for the vopenshell pi-agent example image; package-lock.json pins every dependency by version and integrity.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.1.0"
+  }
+}

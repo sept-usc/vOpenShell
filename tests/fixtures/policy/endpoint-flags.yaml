@@ -1,0 +1,16 @@
+# Endpoint flags and allowed IPs.
+version: 1
+network_policies:
+  internal:
+    endpoints:
+      - host: api.internal.example
+        port: 8443
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+        allowed_ips: ["10.0.0.0/8"]
+        allow_encoded_slash: true
+        request_body_credential_rewrite: true
+        websocket_credential_rewrite: true
+    binaries:
+      - path: /usr/bin/node

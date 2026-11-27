@@ -1,0 +1,13 @@
+# L7 rules and an access preset are mutually exclusive.
+version: 1
+network_policies:
+  api:
+    endpoints:
+      - host: api.example.com
+        port: 443
+        protocol: rest
+        access: read-only
+        rules:
+          - allow:
+              method: POST
+              path: /x

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+# Applied by mkosi at build time; the first match wins and this file sorts
+# before Debian's 90-systemd.preset. openshell-gateway.service is deliberately
+# absent: vopenshell-guest-controller starts it after writing its config.
+enable nftables.service
+enable systemd-networkd.service
+enable systemd-networkd-wait-online.service
+enable systemd-resolved.service
+enable containerd.service
+enable docker.service
+enable vopenshell-images.service
+enable vopenshell-attestd.service
+enable vopenshell-guest-endpoint.service
+enable vopenshell-guest-controller.service
+
+# No network time synchronization: the guest clock is the hypervisor's.
+disable systemd-timesyncd.service
+
+# No login paths.
+disable ssh.service
+disable ssh.socket
+disable sshd.service
+disable getty@.service
+disable serial-getty@.service
+disable console-getty.service
+
+# Nothing may change /usr or /etc at runtime or write TPM policy state:
+# no system or configuration extensions, no pcrlock policy, no PCR extension
+# over Varlink (systemd-pcrphase measures boot phases directly), no boot
+# loader updates.
+disable systemd-sysext.service
+disable systemd-sysext.socket
+disable systemd-confext.service
+disable systemd-pcrlock-*
+disable systemd-pcrextend.socket
+disable systemd-boot-update.service
+
+# Maintenance jobs that make no sense on a read-only, volatile appliance.
+disable dpkg-db-backup.timer
+disable e2scrub_all.timer
+disable e2scrub_reap.service
+disable fstrim.timer
